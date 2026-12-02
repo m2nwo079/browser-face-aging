@@ -480,9 +480,10 @@ delta_geo calibration: val seed 2, 316 sampled, 313 used, 3 skipped
 
 - 결정 (2026-12-02, 기획 담당자): **선택지 A**(공식 정렬본으로 학습, 브라우저 파이프라인을 공식 정렬 방식에 맞춤), 랜드마크 모델은 **MediaPipe Face Landmarker**.
 - 결정은 기획 담당자가 하고, 프론트엔드 담당자는 서비스 쪽 구현과 테스트를 맡는다.
-- 근거 (이 문서의 기록에서 정리한 것으로, 기획 담당자의 확인이 필요하다):
+- 근거 (기획 담당자 확인, 2026-12-02):
   - A의 전제였던 두 추론(정렬본 레시피, 파일 대응)이 6-3-0에서 사실로 확인되었다.
   - A는 MiVOLO 수용 결과(4-6-1)와 기존 분할을 그대로 쓰고, 데이터 손실이 없으며, 문헌 베이스라인과 비교하기 쉽다.
+  - 선택지 B의 단점: 랜드마크 모델을 바꿀 때마다 학습 크롭을 다시 만들고 모든 모델을 다시 학습해야 한다. 또 검출 실패로 고령과 비백인 표본이 빠질 수 있다(이미 작은 칸이다).
   - MediaPipe Face Landmarker는 모델 카드상 Apache-2.0이고(6-2-1), 같은 모델을 Python과 브라우저에서 쓸 수 있으며, 정렬본에서 눈 템플릿을 이미 측정했다. dlib 68점 모델은 브라우저 실행이 불확실하고 상업 사용 불가 조건이 있어 검증 전용으로 둔다.
 - 다음 순서: 6-5(Python-브라우저 일치)를 먼저 하고, 그 뒤 6-3(정렬 일치도)을 측정한다.
 
@@ -524,3 +525,55 @@ Python에서 한 검증이 브라우저에도 적용되려면, 두 환경이 같
 2. 페이지에서 `eval/results/parity/inputs` 폴더를 고르고 CPU, GPU 버튼을 누른다. 페이지가 결과를 JSON 파일(랜드마크 478점, 200px 크롭 원시 RGB의 base64, 브라우저와 GPU 정보)로 내려받게 한다.
 3. 내려받은 파일을 `eval/results/parity/browser_*.json`으로 옮긴다.
 4. `.venv/bin/python eval/parity.py --compare`로 Python 결과와 비교한다. 브라우저와 기기마다 파일을 하나씩 두면 한 번에 모두 비교한다.
+
+#### 6-5-2. macOS 결과 (2026-12-02, 기준 그대로 판정)
+
+실행: 사용자가 macOS(Apple M4)의 Chrome 158과 Safari 27.2에서 CPU, GPU 경로를 각각 실행했다. 각 결과 파일의 `userAgent`와 `delegate`가 파일 이름(`browser_{chrome,safari}_{cpu,gpu}.json`)과 일치하는 것을 확인했다. 네 파일 모두 모델 해시 일치, tasks-vision 1.2.3, 30장 모두 얼굴 검출.
+
+`.venv/bin/python eval/parity.py --compare` 출력 (UA 줄 생략 없이 그대로):
+
+```
+browser_chrome_cpu.json: delegate CPU, tasks-vision 1.2.3, model hash ok True
+  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36
+  compared 30, missing on either side 0
+  eye-corner landmark diff / IOD: median 0.002 % (<= 0.5), max 0.028 % (<= 2.0)
+  all-landmark diff / IOD (median per image), median over images: 0.001 % (reported only)
+  crop mean abs pixel diff: median 0.004 (<= 1.0), max 0.091
+  RESULT: PASS
+
+browser_chrome_gpu.json: delegate GPU, tasks-vision 1.2.3, model hash ok True
+  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36
+  compared 30, missing on either side 0
+  eye-corner landmark diff / IOD: median 1.310 % (<= 0.5), max 2.877 % (<= 2.0)
+  all-landmark diff / IOD (median per image), median over images: 1.077 % (reported only)
+  crop mean abs pixel diff: median 2.945 (<= 1.0), max 7.246
+  RESULT: FAIL
+
+browser_safari_cpu.json: delegate CPU, tasks-vision 1.2.3, model hash ok True
+  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15
+  compared 30, missing on either side 0
+  eye-corner landmark diff / IOD: median 0.002 % (<= 0.5), max 0.028 % (<= 2.0)
+  all-landmark diff / IOD (median per image), median over images: 0.001 % (reported only)
+  crop mean abs pixel diff: median 0.004 (<= 1.0), max 0.091
+  RESULT: PASS
+
+browser_safari_gpu.json: delegate GPU, tasks-vision 1.2.3, model hash ok True
+  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15
+  compared 30, missing on either side 0
+  eye-corner landmark diff / IOD: median 1.310 % (<= 0.5), max 2.877 % (<= 2.0)
+  all-landmark diff / IOD (median per image), median over images: 1.077 % (reported only)
+  crop mean abs pixel diff: median 2.945 (<= 1.0), max 7.246
+  RESULT: FAIL
+```
+
+| 브라우저 | 경로 | 판정 |
+|---|---|---|
+| Chrome 158 | CPU (WASM) | PASS |
+| Chrome 158 | GPU | FAIL (눈 랜드마크 중앙값 1.310%, 최대 2.877%, 크롭 차이 중앙값 2.945) |
+| Safari 27.2 | CPU (WASM) | PASS |
+| Safari 27.2 | GPU | FAIL (같은 수치) |
+
+- 결과 파일끼리 대조: Chrome GPU와 Safari GPU는 랜드마크 최대 차이 0px, 크롭 30장 모두 같다. Chrome CPU와 Safari CPU도 서로 완전히 같다. 같은 브라우저의 CPU와 GPU 사이 랜드마크 최대 차이는 6.62px다.
+- 두 브라우저의 GPU 결과가 비트 단위로 같은 이유는 확인하지 않았다. WebGL 렌더러 문자열은 Chrome이 "ANGLE (Apple, ANGLE Metal Renderer: Apple M4)", Safari가 "Apple GPU"로 서로 다르게 기록되었다. 파일의 기록 시각과 UA도 서로 달라 같은 파일을 복사한 것은 아니다.
+- 따라서 macOS에서는 CPU 경로만 6-5를 통과했다. 6-3을 Python에서 측정한 결과는 CPU 경로의 브라우저 결과로만 간주할 수 있다. GPU 경로를 쓸지, 쓴다면 어떻게 할지는 기획 담당자가 정한다.
+- iPhone: HTTPS로 배포한 뒤 확인한다. 일반 http LAN 접속에서는 secure context가 아니어서 GPU 기능이 꺼질 수 있다.
