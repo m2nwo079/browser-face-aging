@@ -44,12 +44,14 @@ MediaPipe Face Landmarker를 쓰고, 눈 중심과 입꼬리로 유사 변환(si
 
 ## 미확보
 
-- UTKFace 정렬 방식: 미확보
+- UTKFace 정렬 방식: 공식 페이지는 "정렬·크롭 이미지와 랜드마크(68점)는 Dlib으로 얻었다"고만 밝힌다. 변환 방식, 출력 크기, 여백, 검출기는 적혀 있지 않다(2026-12-02 확인). 세부 방식은 미확보
 - MediaPipe face_landmarker.task 공식 모델 라이선스: 미확보
 - @vladmandic/human 내부 모델별 라이선스: 미확보
 - 다운로드 크기와 속도: 미측정
 
 ## 출처
+
+- UTKFace 공식 페이지: https://susanqq.github.io/UTKFace/
 
 - MediaPipe Face Landmarker 웹 가이드: https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker/web_js
 - MediaPipe Face Landmarker 개요: https://ai.google.dev/mediapipe/solutions/vision/face_landmarker
