@@ -6,7 +6,7 @@
 
 ## 핵심 원칙
 
-이 프로젝트가 존재하는 이유다. 편의를 위해 포기하지 않는다.
+이 프로젝트의 고유한 특성으로, 편의를 위해 버리지 않는다.
 
 1. **사진은 기기를 떠나지 않는다.** 모든 추론은 브라우저에서 실행한다. 사용자 이미지나 그로부터 파생된 텐서를 업로드하거나, 로그로 남기거나, 원격에 캐시하거나, 분석 데이터로 보내는 코드를 절대 추가하지 않는다. 제품에 서버 측 추론 경로를 두지 않는다.
 2. **모든 주장은 측정한다.** 품질과 속도는 형용사가 아니라 평가 하네스와 벤치마크 페이지에서 나온 수치로 보고한다.
@@ -15,8 +15,8 @@
 
 ## 아키텍처
 
-- **학습 (Python, PyTorch):** 작은 실험은 macOS에서 MPS로 네이티브 실행하고, 크고 오래 걸리는 학습과 GPU 학습은 Kaggle에서 실행한다.
-- **평가 하네스 (Python):** CPU로도 충분히 돌아간다.
+- **학습 (Python, PyTorch):** 작은 실험은 macOS에서 MPS로 네이티브 실행하고, 크고 오래 걸리는 학습과 GPU 학습은 Kaggle에서 실행한다. macOS의 Docker 안에서는 학습하지 않는다. 그 안의 컨테이너는 Mac GPU를 쓸 수 없다.
+- **평가 하네스 (Python):** 재현성을 위해 Docker에서 실행할 수 있다. CPU로도 충분히 돌아간다.
 - **내보내기:** PyTorch → ONNX (opset 17) → WebGPU용 FP16.
 - **브라우저 런타임:** ONNX Runtime Web, `1.22.0`으로 고정. WebGPU 우선, WebAssembly 폴백.
 - **호스팅:** 정적 파일만 둔다. 추론 서버는 없다.
@@ -80,7 +80,7 @@
 
 ```
 ml/          training, model definitions, export
-eval/        evaluation harness
+eval/        evaluation harness (Docker-capable)
 web/         static frontend and browser runtime
 benchmark/   in-browser speed benchmark page
 docs/        design notes and results reports
