@@ -1,0 +1,4 @@
+# Same version as the browser package @mediapipe/tasks-vision
+mediapipe==1.2.3
+numpy==2.5.5
+pillow==13.0.0

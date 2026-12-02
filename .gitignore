@@ -53,9 +53,11 @@ datasets/
 *.safetensors
 *.onnx
 *.onnx.data
+*.task
 *.bin
 checkpoints/
 weights/
+ml/models/
 
 # Experiment tracking and outputs (docs/ reports stay tracked)
 wandb/
