@@ -1,0 +1,70 @@
+# Claude Code local files
+CLAUDE.local.md
+.claude/settings.local.json
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Editors
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Datasets (never commit face data)
+data/
+datasets/
+*.tar.gz
+*.zip
+
+# Model weights and exports
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.onnx.data
+*.bin
+checkpoints/
+weights/
+
+# Experiment tracking and outputs (docs/ reports stay tracked)
+wandb/
+mlruns/
+ml/runs/
+ml/logs/
+ml/outputs/
+eval/results/
+
+# Face images from local testing (never commit real faces)
+samples/
+test_images/
