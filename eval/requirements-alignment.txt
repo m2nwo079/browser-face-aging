@@ -1,0 +1,16 @@
+# Alignment-check tools only (docs/model-plan.md section 6). Offline verification, never shipped.
+# Training (local or Kaggle) must not install this file.
+# Install ml/requirements.txt first.
+#
+# If option B (rebuild training crops with the browser pipeline) is chosen,
+# MediaPipe moves into the training data pipeline and this file is revisited.
+
+# Face landmarks for alignment analysis (eval/landmark_stats.py).
+# Same version as the browser package @mediapipe/tasks-vision.
+mediapipe==1.2.3
+
+# Image registration (phase correlation, ECC). Same package and version mediapipe requires.
+opencv-contrib-python==5.1.0.95
+
+# dlib reference reproduction (section 6-3-0). Not installed yet; needs a source build.
+# dlib==20.0.1

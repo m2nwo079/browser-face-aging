@@ -3,7 +3,7 @@
 If positions barely vary, the dataset was aligned to a fixed template and the
 mean positions become the target points for browser-side alignment.
 
-Usage: .venv/bin/python ml/landmark_stats.py [--n 1000] [--seed 0]
+Usage: .venv/bin/python eval/landmark_stats.py [--n 1000] [--seed 0]
 """
 
 import argparse
@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data/utkface-cropped/UTKFace"
 MODEL = ROOT / "ml/models/face_landmarker.task"
-OUT_DIR = ROOT / "ml/outputs/landmark_stats"
+OUT_DIR = ROOT / "eval/results/landmark_stats"
 
 # MediaPipe face mesh indices. Left/right are as seen in the image.
 # Eye centers use the mean of the two eye corners; check overlays to confirm.
