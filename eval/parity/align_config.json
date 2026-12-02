@@ -1,0 +1,15 @@
+{
+  "comment": "Single source of truth for the face alignment pipeline, read by eval/align.py and eval/parity/parity.js. See docs/model-plan.md 6-4, 6-5.",
+  "model_file": "ml/models/face_landmarker.task",
+  "model_sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+  "python_mediapipe": "1.2.3",
+  "web_tasks_vision": "1.2.3",
+  "num_faces": 1,
+  "eye_left_indices": [33, 133],
+  "eye_right_indices": [362, 263],
+  "template_size": 200,
+  "template_left_eye": [61.22, 60.75],
+  "template_right_eye": [136.31, 60.53],
+  "template_source": "mean MediaPipe eye centers on 991 aligned UTKFace chips (eval/landmark_stats.py, seed 0, n 1000)",
+  "interpolation": "bilinear, pixel centers at i + 0.5, outside the source is black, round with floor(x + 0.5)"
+}
