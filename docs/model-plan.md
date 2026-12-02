@@ -72,43 +72,96 @@ age_norm = (clamp(age, 20, 89) - 54.5) / 34.5
 
 CLAUDE.md 규칙에 따라 두 목록은 서로 겹치지 않는다. 이 모델들은 학습과 평가에만 쓰며 브라우저로 배포하지 않는다.
 
-| 용도 | 학습 손실 (제안) | 평가 (제안) |
+| 용도 | 학습 손실 | 평가 |
 |---|---|---|
-| 나이 | DEX (IMDB-WIKI 사전학습) | MiVOLO |
-| 신원 | FaceNet (facenet-pytorch, VGGFace2 가중치) | ArcFace (InsightFace) |
+| 나이 | 자체 나이 회귀 모델 (UTKFace train 분할로만 학습, 4-3절) | MiVOLO volo_d1 얼굴 전용, IMDB-cleaned 학습본 (4-6절 수용 기준을 통과하면 채택) |
+| 신원 | FaceNet (facenet-pytorch, VGGFace2 가중치) (제안) | ArcFace (InsightFace) (제안) |
 
-### 라이선스 조사 결과
+- 평가 모델은 UTKFace로 학습되지 않아야 한다. 이 규칙은 필수다.
+- DEX는 학습 손실 후보에서 뺐다(2026-12-02). DEX(IMDB-WIKI 학습)와 평가 모델 MiVOLO IMDB-cleaned(IMDB-WIKI 정제본 학습)가 같은 데이터에서 온 편향을 공유하면, 학습이 평가 모델의 오류 방향으로 맞춰져 점수가 부풀 수 있다. 이 위험은 학습 쪽 모델을 바꿔 해소한다.
+
+### 4-1. 라이선스 조사 결과
 
 | 모델 | 코드 | 가중치 | 근거 |
 |---|---|---|---|
-| DEX | 해당 없음 (Caffe 모델 배포) | 별도 라이선스 파일 없음. IMDB-WIKI가 학술 연구 전용이므로 가중치도 같은 조건으로 간주 | [IMDB-WIKI 프로젝트 페이지](https://data.vision.ee.ethz.ch/cvl/rrothe/imdb-wiki/) |
+| DEX (사용 안 함) | 해당 없음 (Caffe 모델 배포) | 별도 라이선스 파일 없음. IMDB-WIKI가 학술 연구 전용이므로 가중치도 같은 조건으로 간주 | [IMDB-WIKI 프로젝트 페이지](https://data.vision.ee.ethz.ch/cvl/rrothe/imdb-wiki/) |
 | FaceNet (facenet-pytorch) | MIT | MIT로 표시됨. 단, 학습 데이터 VGGFace2의 이용 조건은 미확보 | [PyPI](https://pypi.org/project/facenet-pytorch/2.5.3), [Hugging Face 카드](https://huggingface.co/py-feat/facenet) |
 | ArcFace (InsightFace) | MIT | 비상업적 연구 전용 | [InsightFace model zoo](https://github.com/deepinsight/insightface/blob/e68b8b076fb11e9f75c87244d234385f0f318181/model_zoo/README.md) |
-| MiVOLO | Apache-2.0 (저장소 LICENSE 파일, 2026-12-02 확인) | 체크포인트별 라이선스 표기 없음, 미확보. 학습 데이터는 체크포인트마다 IMDB-cleaned, UTKFace, Lagenda | [GitHub](https://github.com/WildChlamydia/MiVOLO), [논문](https://arxiv.org/abs/2307.04616v1) |
+| MiVOLO volo_d1 IMDB-cleaned | Apache-2.0 (저장소 LICENSE, 2026-12-02 확인) | 가중치 자체의 조건 표기 없음 (미확인). 학습 이미지는 IMDB-WIKI이며 학술 연구 전용. IMDB-clean 주석은 MIT | [MiVOLO GitHub](https://github.com/WildChlamydia/MiVOLO), [imdb-clean](https://github.com/yiminglin-ai/imdb-clean) |
 
-- 이 프로젝트는 비상업적이고 이 모델들을 배포하지 않으므로, 연구 전용 조건은 현재 용도와 맞는 것으로 보인다. 각 원 출처의 조건을 직접 확인한 뒤 확정한다.
-- MiVOLO 코드는 Apache-2.0이다. README의 라이선스 링크는 404이고, 체크포인트 가중치의 별도 조건은 찾지 못했다.
-- MiVOLO 가중치는 평가에만 쓰며, 제품이나 브라우저로 배포하지 않는다. 원 저장소(Google Drive) 체크포인트의 이용 조건은 미확인이다. Hugging Face의 `iitolstykh/mivolo_v2` 카드는 `cc-by-nc-4.0`으로 표기되어 있다(2026-12-02 확인).
-- MiVOLO 의존성 (2026-12-02 확인, 설치 전):
-  - 원 저장소 `requirements.txt`에 `ultralytics==8.1.0`(YOLO 검출기)이 있다. ultralytics는 AGPL-3.0으로 알려져 있으나 직접 확인하지 않았다. 설치하지 않는다.
-  - `mivolo/structures.py`, `mivolo/model/mi_volo.py`(Predictor 경로)는 ultralytics를 import한다. 모델 정의(`mivolo/model/mivolo_model.py`, `create_timm_model.py`, `cross_bottleneck_attn.py`)는 torch와 timm만 import한다. 패키지 `__init__.py`는 비어 있다. 따라서 검출기 없이 모델 정의만 import해 정렬된 얼굴 크롭을 넣는 경로는 코드상 가능해 보인다. 실행 확인은 아직 하지 않았다.
-  - timm은 `0.8.13.dev0`으로 고정되어 있다(PyPI에 존재).
-- MiVOLO 체크포인트 중 UTKFace로 학습한 것은 평가에 쓸 수 없다.
-- MiVOLO 평가 체크포인트는 Lagenda 학습본을 우선한다 (제안). 근거:
-  - DEX(학습 손실)는 IMDB-WIKI로 학습했다.
-  - IMDB-cleaned는 IMDB-WIKI를 정제해 만든 데이터라 DEX의 학습 데이터와 겹친다. 학습 손실과 평가 모델이 같은 데이터의 편향을 공유하게 된다.
-  - Lagenda 벤치마크는 Open Images에서 뽑은 이미지를 크라우드소싱으로 라벨링했다. 학습셋(약 50만 장)은 논문상 "mostly from our production"으로 수집되었고 공개되지 않았다. IMDB-WIKI와 겹치지 않는다는 명시는 없다. 겹침 여부는 미확보이나, IMDB-cleaned보다 겹칠 가능성이 낮다.
-  - Lagenda 체크포인트는 얼굴+몸 입력 모델이다. 얼굴만 넣을 때의 성능은 별도 확인이 필요하다 (미확인).
-  - 근거: [MiVOLO 논문](https://arxiv.org/abs/2307.04616), [LAGENDA 페이지](https://wildchlamydia.github.io/lagenda/)
-- VGGFace2: 공식 페이지(robots.ox.ac.uk)와 ox-vgg/vgg_face2 저장소에 라이선스나 이용 조건이 적혀 있지 않고, 다운로드도 중단되었다(2026-12-02 확인). 이용 조건은 미확보다.
-- UTKFace의 나이 레이블은 DEX로 추정한 뒤 사람이 검수한 값이다(UTKFace 공식 페이지). 그래서 DEX를 평가에 쓰면 점수가 부풀려질 수 있다. 현재 계획처럼 DEX는 학습 손실에만 둔다.
-- 평가 모델은 UTKFace로 학습되지 않은 것이어야 한다. 각 모델의 학습 데이터를 확정 전에 확인한다.
+- MiVOLO README의 라이선스 링크는 404다. IMDB-cleaned 체크포인트는 Google Drive 링크로 배포되며 별도 이용 조건이 적혀 있지 않다.
+- imdb-clean 저장소: "We only provide new annotations under MIT licence. The images are from the IMDB-WIKI dataset. We do not own any of these images."
+- 따라서 이 가중치는 IMDB-WIKI의 학술 연구 전용 조건을 따르는 것으로 간주한다. 비상업 개인 프로젝트이고 평가에만 쓰며 배포하지 않으므로 현재 용도와 맞는 것으로 보이나, 가중치 조건 자체는 미확인이다.
+- VGGFace2: 공식 페이지와 ox-vgg/vgg_face2 저장소에 라이선스나 이용 조건이 없고, 다운로드도 중단되었다(2026-12-02 확인). 이용 조건은 미확보다.
+
+### 4-2. MiVOLO 체크포인트 검토 (2026-12-02)
+
+모든 체크포인트를 "UTKFace로 학습되지 않음"과 "학습 손실 모델과 데이터 출처 분리" 기준으로 검토했다.
+
+| 체크포인트 | 입력 | 학습 데이터 | 판정 |
+|---|---|---|---|
+| volo_d1 / mivolo_d1 UTKFace 학습본 | 얼굴 전용 | UTKFace | 탈락. 평가 금지 대상 |
+| mivolo_d1 Lagenda 학습본 (MAE 3.99) | 얼굴+몸 | LAGENDA trainset (비공개, 약 50만 장) | 탈락. 논문은 "mostly from our production"이라고만 하고 나머지 출처를 밝히지 않아 UTKFace 미포함을 확인할 수 없다. 또한 README에 체크포인트 링크가 아니라 데모 링크만 있어 공개 가중치가 아닌 것으로 보인다(논문 표의 공개 표시는 HTML 변환본 기준, PDF로 재확인 필요) |
+| mivolo_v2 (Hugging Face, `cc-by-nc-4.0`) | 얼굴+몸, 얼굴만 입력 가능 | "proprietary and open-source datasets", 확장 데이터에 LAION-5B | 탈락. UTKFace 포함 여부를 확인할 수 없다 |
+| volo_d1 IMDB-cleaned 학습본 (MAE 4.29) | 얼굴 전용 | IMDB-cleaned (IMDB-WIKI 정제본) | 후보. 4-6절 수용 기준을 통과하면 채택. UTKFace 학습 없음. DEX와의 출처 겹침은 학습 손실 모델을 DEX에서 자체 회귀 모델로 바꿔 해소 |
+
+- 근거: [MiVOLO 논문 2307.04616 v2](https://arxiv.org/html/2307.04616v2) §3.6.3, §5.2, §5.4, §7, [후속 논문 2403.02302](https://arxiv.org/html/2403.02302) §3.2, [mivolo_v2 카드](https://huggingface.co/iitolstykh/mivolo_v2)
+- 설치 계획(아직 설치하지 않음): `timm==0.8.13.dev0`, `mivolo`는 `--no-deps`로 커밋 해시 고정. ultralytics는 설치하지 않는다. 원 저장소의 Predictor 경로(`structures.py`, `mi_volo.py`)는 ultralytics를 import하므로 쓰지 않고, 모델 정의(`mivolo_model.py`, `create_timm_model.py`, `cross_bottleneck_attn.py`)만 import한다. 실행 가능 여부는 설치 후 torch 2.15.0에서 한 번 추론으로 먼저 확인한다.
+
+### 4-3. 학습 손실용 나이 회귀 모델 (승인, 2026-12-02)
+
+- 구조: ResNet-18, 128×128 입력, 마지막 층을 스칼라 회귀 출력으로 교체. 약 1,100만 파라미터. torchvision에 있어 새 의존성이 없다.
+- 초기화: ImageNet 사전학습 가중치(얼굴 나이 데이터가 아니므로 UTKFace나 IMDB-WIKI와 무관). 가중치 이용 조건은 확인 필요.
+- 데이터: `ml/make_split.py` 분할의 train만으로 학습, val로 조기 종료. test는 쓰지 않는다.
+- 출력과 손실: 실제 나이(년)를 예측하고 L1 손실. 생성기 손실에 쓸 때는 `ml/age.py`의 `denormalize`로 목표 나이를 실제 나이로 바꿔 비교한다.
+- 비용 추정(미측정): train 15,149장, 128px. 학습 시간은 측정하지 않았다. 규칙에 따라 축소판으로 먼저 시간을 재고, 오래 걸리면 Kaggle로 보낸다.
+- 생성기 학습 중에는 가중치를 고정(freeze)하고 기울기만 생성기로 흘린다. 생성기는 학습 손실 모델의 약점을 파고들어 그 모델만 속이는 출력을 배울 수 있다. 회귀 모델을 함께 학습시키면 이 문제가 커지므로 고정하며, 같은 이유로 평가 모델은 학습 손실 모델과 분리해 둔다.
+
+### 4-4. 남은 한계
+
+- UTKFace 나이 레이블은 DEX로 추정한 뒤 사람이 검수한 값이다(UTKFace 공식 페이지). 이 레이블로 학습한 자체 회귀 모델도 DEX의 판단을 간접적으로 물려받는다. 학습 손실 모델을 바꿔도 DEX 영향이 완전히 사라지지는 않는다.
+- 같은 이유로, UTKFace 레이블과 비교한 평가 수치는 "참 나이 정확도"가 아니라 "UTKFace 레이블과의 일치도"다.
+- UTKFace와 IMDB-WIKI의 이미지 중복(4-5절)이 있으면, 평가 모델이 그 이미지를 학습 때 봤을 수 있다.
+
+### 4-5. UTKFace와 IMDB-WIKI 이미지 중복
+
+- UTKFace 공식 페이지는 이미지를 "collected from the Internet"이라고만 밝히고 구체적 출처를 적지 않는다. IMDB-WIKI는 IMDb와 Wikipedia의 유명인 사진이다. 두 데이터가 같은 이미지를 공유하는지 밝힌 자료는 찾지 못했다. 겹침 여부는 미확인이다.
+- 실제 확인 방법(제안, 미실행): IMDB-clean이 쓰는 IMDB-WIKI 이미지를 내려받아, 두 데이터셋을 같은 정렬 파이프라인으로 맞춘 뒤 지각 해시(perceptual hash)로 거의 같은 이미지를 찾는다. 해시 후보는 사람이 눈으로 확인한다.
+- 비용: IMDB-WIKI 이미지 다운로드 용량은 확인하지 않았다. 새 의존성(지각 해시 라이브러리)이 필요하다.
+- 결정: 보류(2026-12-02). 근거는 검증된 사실이 아니라 추론이다. 평가 모델이 채점하는 대상은 생성 이미지이고, 생성 이미지는 원본과 픽셀 수준에서 다르다. 따라서 중복이 있더라도 주로 영향을 받는 것은 원본 이미지로 하는 수용 기준 측정(4-6절)일 것으로 본다.
+
+### 4-6. 평가 나이 모델 수용 기준 (확정, 2026-12-02, 측정 전)
+
+평가 나이 모델을 val 원본 이미지(생성 이미지가 아님)에 돌려, 아래 기준을 넘어야 평가용으로 쓴다. 기준은 측정 전에 확정하고, 결과를 본 뒤 바꾸지 않는다.
+
+| 기준 | 값 (제안) | 근거 |
+|---|---|---|
+| 전체 MAE | 7.0년 이하 | MiVOLO IMDB-cleaned 학습본의 자체 테스트 MAE는 4.29년이다(README). UTKFace는 다른 도메인이라 약 1.5배 여유를 둔다. 또한 기준 레이블 자체가 DEX 추정값이므로, 측정되는 MAE에는 평가 모델의 오차뿐 아니라 레이블의 오차도 섞여 있다 |
+| 연령대별 부호 있는 평균 오차(편향) | 판정 가능한 모든 연령대(20대~80대)에서 절댓값 5.0년 이하 | 나이 추정기는 고령 얼굴을 낮게 추정하는 경향이 있다고 알려져 있다. 편향이 반 연령대(5년)를 넘으면, 잘 늙힌 결과도 목표 연령대보다 어리게 판정되어 부당하게 감점된다 |
+| 연령대별 MAE | 보고만 함 (기준 없음) | 표본 수가 연령대마다 크게 달라 기준을 두지 않고 함께 보고한다 |
+
+- 연령대별 최소 표본 수: 30장. 연령대의 val 표본이 30장 미만이면 합격·불합격 대신 "판정 불가"로 보고한다.
+  - 현재 val 연령대별 표본 수: 20대 735, 30대 454, 40대 225, 50대 231, 60대 132, 70대 70, 80대 50 (`ml/make_split.py`, 시드 0). 현재는 모든 연령대가 30장 이상이다.
+  - 근거: 오차의 표준편차를 약 7년으로 가정하면(측정값 아님) 30장일 때 평균 오차의 표준오차는 약 1.3년으로, 기준 5.0년보다 충분히 작다.
+  - 수용 기준을 측정할 때 오차의 실제 표준편차(전체와 연령대별)를 가정값 7년 옆에 함께 기록한다.
+- 불합격 처리 규칙(측정 전 확정):
+  - 전체 MAE 기준을 넘으면 이 평가 모델은 채택하지 않는다.
+    - 모든 보고서에서 나이 정확도를 "미측정"으로 보고한다.
+    - 평가 모델 탐색을 다시 연다(다른 나이 모델, 또는 UTKFace와 겹치지 않는 데이터로 자체 평가 모델 학습).
+    - 기준값은 절대 완화하지 않는다.
+  - 표본이 충분한 연령대가 편향 기준을 넘으면, MiVOLO는 유지하고 그 연령대의 나이 결과를 모든 보고서에 "낮은 신뢰도"로 표시한다.
+  - 결과를 본 뒤 새 평가 모델을 찾거나 기준값을 바꾸지 않는다.
+- 결과 보고에는 "UTKFace 레이블과의 일치도이며 참 나이 정확도가 아니다"를 함께 적는다.
+- 인종별로도 나눠 보고한다(CLAUDE.md 원칙 3). 인종별 기준은 표본이 작은 칸이 많아 두지 않는다.
 
 ## 5. 결정 대기 목록
 
 - [ ] 서비스 나이 범위 (연령대 분포와 연령대별 평가 후 결정, 현재 자리표시 20~69)
 - [x] 학습 나이 범위 20~89세와 정규화 공식 (3절)
 - [x] UTKFace 연령대별 표본 수 확인 (2절 표)
-- [ ] MiVOLO 평가 체크포인트 확정 (Lagenda 우선 제안, 얼굴만 입력 시 성능 확인 필요)
+- [x] MiVOLO 평가 체크포인트: volo_d1 IMDB-cleaned 얼굴 전용 (4-2절)
+- [x] 평가 나이 모델 수용 기준 값 확정 (4-6절)
+- [x] 학습 손실용 나이 회귀 모델 구조 확정 (4-3절)
+- [x] UTKFace와 IMDB-WIKI 중복 확인: 보류 (4-5절)
 - [ ] VGGFace2 데이터셋 이용 조건 확인 (공식 페이지에 조건 없음. 그대로 쓸지, 학습 손실 신원 모델을 바꿀지 결정)
 - [ ] **학습 시작 전 필수: 정렬 일치도 검증.** 아직 하지 않았다(2026-12-02에 건너뜀). 브라우저 정렬 파이프라인(MediaPipe로 두 눈 검출 → 측정한 눈 템플릿으로 유사 변환, `docs/face-alignment-survey.md`)이 학습용 정렬본과 같은 결과를 내는지 확인한다. UTKFace in-the-wild 원본에서 고정 시드로 표본을 뽑아 이 파이프라인으로 정렬하고, 같은 파일의 정렬본 미러와 눈·코·입 위치 오차를 비교한다. 오차가 크면 학습 입력과 서비스 입력의 분포가 달라 결과 품질이 떨어진다. in-the-wild 원본이 필요하다.
