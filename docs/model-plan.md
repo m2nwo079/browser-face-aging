@@ -88,6 +88,11 @@ CLAUDE.md 규칙에 따라 두 목록은 서로 겹치지 않는다. 이 모델�
 
 - 이 프로젝트는 비상업적이고 이 모델들을 배포하지 않으므로, 연구 전용 조건은 현재 용도와 맞는 것으로 보인다. 각 원 출처의 조건을 직접 확인한 뒤 확정한다.
 - MiVOLO 코드는 Apache-2.0이다. README의 라이선스 링크는 404이고, 체크포인트 가중치의 별도 조건은 찾지 못했다.
+- MiVOLO 가중치는 평가에만 쓰며, 제품이나 브라우저로 배포하지 않는다. 원 저장소(Google Drive) 체크포인트의 이용 조건은 미확인이다. Hugging Face의 `iitolstykh/mivolo_v2` 카드는 `cc-by-nc-4.0`으로 표기되어 있다(2026-12-02 확인).
+- MiVOLO 의존성 (2026-12-02 확인, 설치 전):
+  - 원 저장소 `requirements.txt`에 `ultralytics==8.1.0`(YOLO 검출기)이 있다. ultralytics는 AGPL-3.0으로 알려져 있으나 직접 확인하지 않았다. 설치하지 않는다.
+  - `mivolo/structures.py`, `mivolo/model/mi_volo.py`(Predictor 경로)는 ultralytics를 import한다. 모델 정의(`mivolo/model/mivolo_model.py`, `create_timm_model.py`, `cross_bottleneck_attn.py`)는 torch와 timm만 import한다. 패키지 `__init__.py`는 비어 있다. 따라서 검출기 없이 모델 정의만 import해 정렬된 얼굴 크롭을 넣는 경로는 코드상 가능해 보인다. 실행 확인은 아직 하지 않았다.
+  - timm은 `0.8.13.dev0`으로 고정되어 있다(PyPI에 존재).
 - MiVOLO 체크포인트 중 UTKFace로 학습한 것은 평가에 쓸 수 없다.
 - MiVOLO 평가 체크포인트는 Lagenda 학습본을 우선한다 (제안). 근거:
   - DEX(학습 손실)는 IMDB-WIKI로 학습했다.
