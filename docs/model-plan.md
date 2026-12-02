@@ -298,6 +298,12 @@ Low-confidence decades in every report: 70s, 80s
   - 근거: 같은 얼굴이면 d1은 판정 한계(약 0.5px 수준) 근처여야 하고, 다른 사람 얼굴은 위치가 수십 px 이상 다르다. 10px은 6-3-1 이동 한계 95 백분위수(5px)의 두 배, 5배 비율은 d1이 작더라도 두 후보가 비슷하면 걸러내기 위한 값이다.
   - 조건을 만족하지 않으면 그 이미지는 제외하고, 제외 수를 연령대 × 인종별로 보고한다.
 - 의존성(제안, 미설치): `dlib==20.0.1`(PyPI 최신, Boost Software License). PyPI에는 소스 배포본(`dlib-20.0.1.tar.gz`)만 있어 설치 시 빌드가 필요하다(CMake 등, 미확인). 68점 모델 `shape_predictor_68_face_landmarks.dat`은 iBUG 300-W로 학습되어 dlib-models README상 상업 제품 사용이 불가하다. 이 프로젝트는 비상업이고, MiVOLO와 같은 이유로 검증에만 쓰며 제품이나 브라우저로 배포하지 않는다. 모델 파일은 `ml/models/`(커밋 제외)에 둔다. 의존성은 `eval/requirements-alignment.txt`에 둔다.
+- macOS 빌드 방법 (2026-12-02 확인):
+  - 필요한 도구: Xcode 명령줄 도구(`xcode-select -p`로 확인)와 CMake. Homebrew CMake 4.5.1로 빌드했다.
+  - 설치: `.venv/bin/pip install --no-cache-dir dlib==20.0.1`. PyPI에 휠이 없어 소스에서 빌드되며, Apple Silicon Mac에서 약 3분 걸렸다. CUDA는 꺼져 있다(`DLIB_USE_CUDA=False`).
+  - 확인: `import dlib` 후 `dlib.__version__ == "20.0.1"`, `get_frontal_face_detector`, `get_face_chip_details`, `extract_image_chip`이 있고 68점 모델이 불러지는 것을 확인했다.
+  - 68점 모델: `http://dlib.net/files/shape_predictor_68_face_landmarks.dat.bz2`(SHA-256 `7d6637b8f34ddb0c1363e09a4628acb34314019ec3566fd66b80c04dda6980f5`)를 풀어 `ml/models/shape_predictor_68_face_landmarks.dat`(SHA-256 `fbdc2cb80eb9aa7a758672cbfdda32ba6300efe9b6e6c7a299ff7e736b11b92f`)로 둔다.
+- 원본과 정렬본의 파일 이름 대응 (2026-12-02 확인): 원본 24,106장, 정렬본 23,708장. 정렬본 이름에서 `.chip.jpg`를 떼면 원본 이름과 같은 경우가 23,704장이다. 정렬본에만 있는 4장은 이름이 깨진 파일(예: `55_0_0_20170116232725357jpg`)이고, 원본에만 있는 것은 402장이다. 이름 대응은 사실로 확인되었고, 같은 얼굴인지는 dlib 재현으로 확인한다.
 
 #### 6-3-1. 이미지 정합 기준 (기하)
 
