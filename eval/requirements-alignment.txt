@@ -12,5 +12,8 @@ mediapipe==1.2.3
 # Image registration (phase correlation, ECC). Same package and version mediapipe requires.
 opencv-contrib-python==5.1.0.95
 
-# dlib reference reproduction (section 6-3-0). Not installed yet; needs a source build.
-# dlib==20.0.1
+# dlib reference reproduction (section 6-3-0). Source build only (no wheel on PyPI).
+# macOS: needs Xcode command line tools and CMake (built with Homebrew cmake 4.5.1).
+# Model file (not in pip): http://dlib.net/files/shape_predictor_68_face_landmarks.dat.bz2
+#   -> ml/models/shape_predictor_68_face_landmarks.dat (non-commercial, verification only).
+dlib==20.0.1
