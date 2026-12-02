@@ -20,6 +20,27 @@
 - 학습 데이터 나이: 20~80세 (제안). 입력 사진 속 인물의 현재 나이가 30세 미만일 수 있으므로 범위를 넓게 잡는다.
 - 확인 필요: UTKFace의 70대 이상 표본 수. 표본이 부족하면 상한을 조정한다. (미측정)
 
+## 2-1. 데이터 출처
+
+| 버전 | 출처 | 상태 |
+|---|---|---|
+| In-the-wild (part1~3) | [UTKFace 공식 페이지](https://susanqq.github.io/UTKFace) | 확보. 로컬 `data/utkface/`에 있음 |
+| Aligned & Cropped | 공식 페이지 링크 | 404, 받을 수 없음 |
+| Aligned & Cropped (미러) | [py97/UTKFace-Cropped](https://huggingface.co/datasets/py97/UTKFace-Cropped?library=datasets) | 확보. 로컬 `data/utkface-cropped/`, 200×200, 23,705장. `UTKFace.tar.gz` SHA-256 `2c0655397b498e81b82d685ee74bee8c2e4364a5897caf3afec6ea48929024a7`. 공식 정렬본과 같은 파일인지는 검증 불가 |
+
+미러는 Hugging Face `datasets` 라이브러리로 불러올 수 있다.
+
+```python
+from datasets import load_dataset
+
+ds = load_dataset("py97/UTKFace-Cropped")
+```
+
+- 현재 결정: 미러의 정렬본(200×200)으로 학습한다. 128×128로 리사이즈해 쓴다.
+- 정렬본은 Dlib 기준으로 정렬되어 있다. 브라우저의 검출·정렬은 이 정렬 기준(얼굴 위치, 크기, 여백)에 맞춰야 학습 입력과 서비스 입력의 분포가 맞는다. 프론트엔드 담당과 협의가 필요하다.
+- in-the-wild 원본은 정렬 기준 비교와 보조 검증용으로 남겨 둔다.
+- 미러의 표시 라이선스(MIT)와 관계없이 원 출처의 비상업적 연구용 조건을 따른다. 미러는 `datasets` 라이브러리 없이 `UTKFace.tar.gz`를 직접 내려받았다.
+
 ## 3. 나이 정규화 공식
 
 ```
