@@ -115,7 +115,7 @@ def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     ckpt = OUT_DIR / "smoke.pt"
     torch.save(
-        {"G": G.state_dict(), "D": D.state_dict(), "args": vars(args), "torch": torch.__version__}, ckpt
+        {"G": G.state_dict(), "D": D.state_dict(), "args": vars(args), "torch": str(torch.__version__)}, ckpt
     )
     print(f"saved {ckpt}")
 
