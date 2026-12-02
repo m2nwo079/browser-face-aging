@@ -12,8 +12,12 @@ import re
 import sys
 from pathlib import Path
 
+import numpy as np
 import onnx
+import onnxruntime as ort
 import torch
+from onnxruntime.transformers.float16 import convert_float_to_float16
+from onnxruntime.transformers.onnx_model import OnnxModel
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cgan import Generator  # noqa: E402
@@ -22,6 +26,9 @@ ML = Path(__file__).resolve().parent
 # Copied from https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/docs/webgpu-operators.md
 OP_TABLE = ML / "webgpu-operators-1.22.0.md"
 OPSET = 17
+# Max abs difference vs PyTorch, outputs are in [-1, 1].
+FP32_TOL = 1e-4
+FP16_TOL = 2e-2
 FORBIDDEN = {"ConstantOfShape", "ConvInteger", "DynamicQuantizeLinear"}
 
 
@@ -92,6 +99,21 @@ def check(model_path):
     return problems
 
 
+def max_diff(G, model_path, seed=0):
+    """Max abs difference between PyTorch and ONNX Runtime (CPU) over random inputs and edge ages."""
+    gen = torch.Generator().manual_seed(seed)
+    sess = ort.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
+    worst = 0.0
+    for a in (-1.0, 0.0, 1.0, 0.37):
+        image = torch.rand(1, 3, 128, 128, generator=gen) * 2 - 1
+        age = torch.tensor([a])
+        with torch.no_grad():
+            ref = G(image, age).numpy()
+        got = sess.run(["output"], {"image": image.numpy(), "age": age.numpy()})[0]
+        worst = max(worst, float(np.abs(ref - got.astype(np.float32)).max()))
+    return worst
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ckpt", default=str(ML / "outputs/cgan/smoke.pt"))
@@ -115,10 +137,25 @@ def main():
 
     constants_to_initializers(out)
     problems = check(out)
+
+    fp16 = out.with_name(out.stem + "_fp16.onnx")
+    # Inputs and outputs stay float32 to keep the model contract.
+    # The converter appends input Casts at the end of the node list; re-sort so the checker passes.
+    half = OnnxModel(convert_float_to_float16(onnx.load(str(out)), keep_io_types=True))
+    half.topological_sort()
+    onnx.save(half.model, str(fp16))
+    problems += [f"fp16: {p}" for p in check(fp16)]
+
+    d32, d16 = max_diff(G, out), max_diff(G, fp16)
+    print(f"max abs diff vs PyTorch: fp32 {d32:.2e} (tol {FP32_TOL}), fp16 {d16:.2e} (tol {FP16_TOL})")
+    if d32 > FP32_TOL:
+        problems.append(f"fp32 diff {d32:.2e} > {FP32_TOL}")
+    if d16 > FP16_TOL:
+        problems.append(f"fp16 diff {d16:.2e} > {FP16_TOL}")
     if problems:
         print("EXPORT FAILED:\n  " + "\n  ".join(problems))
         sys.exit(1)
-    print(f"ok: {out}")
+    print(f"ok: {out} ({out.stat().st_size} B), {fp16} ({fp16.stat().st_size} B)")
 
 
 if __name__ == "__main__":
