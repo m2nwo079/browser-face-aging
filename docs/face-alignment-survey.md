@@ -42,7 +42,7 @@ MediaPipe Face Landmarker를 쓰고, 눈 중심과 입꼬리로 유사 변환(si
 
 ## 정렬본 랜드마크 위치 측정 (2026-12-02)
 
-공식 정렬 방식이 없어 데이터에서 역추정했다. 정렬본(200×200)에서 시드 0으로 1,000장을 뽑아 MediaPipe Face Landmarker(Python `mediapipe==1.2.3`)로 검출했다. 991장 검출, 9장 실패. 스크립트: `ml/landmark_stats.py`.
+공식 정렬 방식이 없어 데이터에서 역추정했다. 정렬본(200×200)에서 시드 0으로 1,000장을 뽑아 MediaPipe Face Landmarker(Python `mediapipe==1.2.3`)로 검출했다. 991장 검출, 9장 실패. 스크립트: `eval/landmark_stats.py`.
 
 | 점 (이미지 기준 좌우) | 메시 인덱스 | 평균 x | 평균 y | 표준편차 x | 표준편차 y |
 |---|---|---|---|---|---|
