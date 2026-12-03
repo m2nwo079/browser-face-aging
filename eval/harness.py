@@ -14,10 +14,24 @@ Metrics:
                      means the model ignores the age input: "static output".
               Continuity alone cannot catch a static model (it scores as
               perfectly smooth), so always read it together with static count.
-  age         NOT MEASURED yet (needs the evaluation age model, see docs/model-plan.md).
+  age rank    (docs/model-plan.md 4-6-2, 4-6-3) the evaluation age model (MiVOLO) scores
+              every frame. Per image:
+              rho    Spearman rank correlation between target age and predicted age
+                     over the frames (average ranks for ties). Undefined (nan) when all
+                     predictions tie; an undefined rho counts as a failure together
+                     with the static-output flag. Read rho together with total.
+              ratio  slope of predicted age on target age, divided by the reference
+                     slope (predicted on label age over the val originals of the MiVOLO
+                     acceptance run, eval/results/mivolo_acceptance_val.csv). 1 means the
+                     frames changed as much as real faces of those ages differ.
+              Both use UTKFace labels as the reference (DEX estimates checked by humans).
+  age (absolute error) NOT MEASURED yet.
   identity    NOT MEASURED yet (needs the evaluation face recognition model).
 
 Evaluation models must differ from the training-loss models (CLAUDE.md).
+
+Model comparisons use COMPARE_FRAMES frames; any other --frames value is marked not comparable.
+Cells and races with fewer than MIN_N images print n only, without summaries.
 
 Usage: .venv/bin/python eval/harness.py --model ml/outputs/onnx/cgan.onnx [--limit 5] [--frames 15] [--use-test]
 """
@@ -31,16 +45,29 @@ from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
+import torch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "ml"))
+sys.path.insert(0, str(ROOT / "eval"))
 import age as age_mod  # noqa: E402
+from age_eval import MivoloAge  # noqa: E402
 from data import UTKFace  # noqa: E402
 
 RACES = ["White", "Black", "Asian", "Indian", "Others"]
 OUT_DIR = ROOT / "eval/results"
 # One 8-bit pixel level in the [-1, 1] range. Below this, frames look identical.
 EPS = 2 / 255
+ACCEPTANCE_CSV = OUT_DIR / "mivolo_acceptance_val.csv"
+# Fixed frame count for model comparison (4-6-3).
+COMPARE_FRAMES = 15
+# Minimum images for a cell or race summary (4-6-3).
+MIN_N = 10
+# Reported share of images with rho at or below this value (4-6-3).
+RHO_LOW = 0.5
+# Evaluator low-confidence decades (4-6-1) and alignment low-confidence cells (6-6-5).
+AGE_LOW_CONF = {70, 80}
+ALIGN_LOW_CONF = {(60, "Others"), (70, "Black"), (80, "Asian"), (80, "Black")}
 
 
 def pick(dataset, limit, seed):
@@ -65,11 +92,45 @@ def continuity(frames):
     return float(steps.mean()), jump, total
 
 
+def ranks(x):
+    """1-based ranks, ties get the average rank."""
+    x = np.asarray(x, dtype=float)
+    return np.array([(x < v).sum() + ((x == v).sum() + 1) / 2 for v in x])
+
+
+def spearman(x, y):
+    """Spearman rho, or nan when either side is all ties (undefined)."""
+    rx, ry = ranks(x), ranks(y)
+    if rx.std() == 0 or ry.std() == 0:
+        return float("nan")
+    return float(np.corrcoef(rx, ry)[0, 1])
+
+
+def slope(x, y):
+    return float(np.polyfit(np.asarray(x, dtype=float), np.asarray(y, dtype=float), 1)[0])
+
+
+def reference_slope():
+    """Predicted age on label age over the val originals of the MiVOLO acceptance run."""
+    with open(ACCEPTANCE_CSV) as f:
+        rows = list(csv.DictReader(f))
+    return slope([r["age"] for r in rows], [r["pred"] for r in rows]), len(rows)
+
+
+def flags(decade, race):
+    out = []
+    if decade in AGE_LOW_CONF:
+        out.append("age low confidence")
+    if (decade, race) in ALIGN_LOW_CONF:
+        out.append("alignment low confidence")
+    return f"  [{', '.join(out)}]" if out else ""
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", required=True)
     parser.add_argument("--limit", type=int, default=0, help="max images per decade x race cell, 0 = all")
-    parser.add_argument("--frames", type=int, default=15, help="timelapse frames from 20 to 89")
+    parser.add_argument("--frames", type=int, default=COMPARE_FRAMES, help="timelapse frames from 20 to 89")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--use-test", action="store_true", help="final reporting only")
     args = parser.parse_args()
@@ -82,6 +143,8 @@ def main():
     ds = UTKFace(subset)
     ages = np.linspace(age_mod.AGE_MIN, age_mod.AGE_MAX, args.frames)
     targets = [np.array([age_mod.normalize(float(a))], dtype=np.float32) for a in ages]
+    ref_slope, ref_n = reference_slope()
+    age_model = MivoloAge(device="mps" if torch.backends.mps.is_available() else "cpu")
 
     rows = []
     for i in pick(ds, args.limit, args.seed):
@@ -90,13 +153,19 @@ def main():
         frames = np.concatenate([sess.run(["output"], {"image": image, "age": t})[0] for t in targets])
         step, jump, total = continuity(frames)
         static = total < EPS
-        rows.append((ds.rows[i]["file"], int(ds.rows[i]["age"]) // 10 * 10, race, step, jump, total, static))
+        pred = age_model.predict(torch.from_numpy(frames)).numpy()
+        rho = spearman(ages, pred)
+        ratio = slope(ages, pred) / ref_slope
+        failure = static or np.isnan(rho)
+        rows.append((ds.rows[i]["file"], int(ds.rows[i]["age"]) // 10 * 10, race, step, jump, total, static,
+                     rho, ratio, failure))
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / f"{Path(args.model).stem}_{subset}_per_image.csv"
     with open(out, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["file", "decade", "race", "continuity_step", "continuity_jump", "total_change", "static"])
+        w.writerow(["file", "decade", "race", "continuity_step", "continuity_jump", "total_change", "static",
+                    "age_rho", "age_slope_ratio", "age_rank_failure"])
         w.writerows(rows)
 
     def summary(vals):
@@ -109,7 +178,7 @@ def main():
     for r in rows:
         groups[(r[1], RACES[r[2]])].append(r)
     print(f"model {args.model}, split {subset}, {len(rows)} images, {args.frames} frames, seed {args.seed}")
-    print("age: NOT MEASURED, identity: NOT MEASURED")
+    print("age absolute error: NOT MEASURED, identity: NOT MEASURED")
     print(f"{'decade':<7}{'race':<8}{'n':>5}{'step':>9}{'jump':>8}{'total':>9}{'static':>8}")
     # Print every cell, including empty ones, so missing groups stay visible.
     for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
@@ -120,6 +189,34 @@ def main():
             else:
                 print(f"{decade}s{'':<4}{race:<8}{0:>5}  no data in {subset}")
     print(f"{'all':<15}{summary(rows)}")
+
+    def rank_summary(vals):
+        if len(vals) < MIN_N:
+            return f"{len(vals):>5}  n < {MIN_N}, not summarized"
+        rho = np.array([r[7] for r in vals])
+        ratio = np.array([r[8] for r in vals])
+        fail = sum(r[9] for r in vals)
+        ok = rho[~np.isnan(rho)]
+        med = f"{np.median(ok):>8.3f}" if len(ok) else f"{'nan':>8}"
+        low = f"{(ok <= RHO_LOW).mean():>8.2f}" if len(ok) else f"{'nan':>8}"
+        return f"{len(vals):>5}{med}{low}{int(np.isnan(rho).sum()):>7}{fail:>6}{np.median(ratio):>8.3f}"
+
+    comparable = "comparable across models" if args.frames == COMPARE_FRAMES else f"NOT comparable (use {COMPARE_FRAMES})"
+    print(f"\nage rank (MiVOLO, UTKFace label reference): {args.frames} frames, {comparable}")
+    print(f"reference slope {ref_slope:.4f} (predicted on label age, {ref_n} val originals, {ACCEPTANCE_CSV.name})")
+    print(f"rho_low = share of defined rho <= {RHO_LOW}; undef = all predictions tied; fail = static or undef")
+    header = f"{'n':>5}{'rho_med':>8}{'rho_low':>8}{'undef':>7}{'fail':>6}{'ratio':>8}"
+    print(f"{'decade':<7}{'race':<8}{header}")
+    for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
+        for race in RACES:
+            vals = groups.get((decade, race), [])
+            print(f"{decade}s{'':<4}{race:<8}{rank_summary(vals)}{flags(decade, race)}")
+    print(f"\n{'race':<15}{header}")
+    for race in RACES:
+        vals = [r for r in rows if RACES[r[2]] == race]
+        note = "  (main audience, always reported separately)" if race == "Asian" else ""
+        print(f"{race:<15}{rank_summary(vals)}{note}")
+    print(f"{'all':<15}{rank_summary(rows)}")
     print(f"wrote {out}")
 
 
@@ -132,4 +229,9 @@ if __name__ == "__main__":
     still = np.zeros((5, 3, 2, 2))
     _, jump, total = continuity(still)
     assert np.isnan(jump) and total < EPS, "static output: jump undefined, total ~0"
+    assert ranks([3, 1, 3, 2]).tolist() == [3.5, 1, 3.5, 2], "ties get the average rank"
+    assert abs(spearman([1, 2, 3, 4], [10, 20, 30, 40]) - 1) < 1e-12
+    assert abs(spearman([1, 2, 3, 4], [4, 3, 2, 1]) + 1) < 1e-12
+    assert np.isnan(spearman([1, 2, 3, 4], [5, 5, 5, 5])), "all predictions tied -> undefined"
+    assert abs(slope([20, 40, 60], [30, 40, 50]) - 0.5) < 1e-12
     main()
