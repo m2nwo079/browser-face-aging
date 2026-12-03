@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alignment parity test (not the product)</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  pre { background: #f4f4f4; padding: .75rem; overflow: auto; max-height: 24rem; }
+  button { margin-right: .5rem; }
+</style>
+</head>
+<body>
+<h1>Alignment parity test</h1>
+<p>
+  Verification page for docs/model-plan.md 6-5. Not part of the product UI.
+  Images are read from your disk and processed in this tab only; nothing is uploaded.
+  The page loads the pinned @mediapipe/tasks-vision library from jsDelivr and the model
+  file from this repository.
+</p>
+<p>
+  Serve the repository root with <code>python3 -m http.server 8000</code> and open
+  <code>http://localhost:8000/eval/parity/</code>.
+</p>
+<ol>
+  <li>Choose the folder <code>eval/results/parity/inputs</code>:
+    <input id="folder" type="file" webkitdirectory multiple></li>
+  <li>Run: <button id="run" disabled>Run (CPU delegate from align_config.json)</button></li>
+  <li>Save the downloaded JSON into <code>eval/results/parity/</code>.</li>
+</ol>
+<pre id="log"></pre>
+<script type="module" src="parity.js"></script>
+</body>
+</html>

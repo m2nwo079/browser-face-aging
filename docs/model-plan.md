@@ -53,7 +53,7 @@ ds = load_dataset("py97/UTKFace-Cropped")
 ```
 
 - 현재 결정: 미러의 정렬본(200×200)으로 학습한다. 128×128로 리사이즈해 쓴다.
-- 정렬본은 Dlib 기준으로 정렬되어 있다. 브라우저의 검출·정렬은 이 정렬 기준(얼굴 위치, 크기, 여백)에 맞춰야 학습 입력과 서비스 입력의 분포가 맞는다. 프론트엔드 담당과 협의가 필요하다.
+- 정렬본은 Dlib 기준으로 정렬되어 있다. 브라우저의 검출·정렬은 이 정렬 기준(얼굴 위치, 크기, 여백)에 맞춰야 학습 입력과 서비스 입력의 분포가 맞는다. 방식은 6-4에서 결정했고, 프론트엔드 담당자가 제품에 구현한다.
 - in-the-wild 원본은 정렬 기준 비교와 보조 검증용으로 남겨 둔다.
 - 미러의 표시 라이선스(MIT)와 관계없이 원 출처의 비상업적 연구용 조건을 따른다. 미러는 `datasets` 라이브러리 없이 `UTKFace.tar.gz`를 직접 내려받았다.
 
@@ -224,7 +224,7 @@ Low-confidence decades in every report: 70s, 80s
 - [x] 학습 손실용 나이 회귀 모델 구조 확정 (4-3절)
 - [x] UTKFace와 IMDB-WIKI 중복 확인: 보류 (4-5절)
 - [ ] VGGFace2 데이터셋 이용 조건 확인 (공식 페이지에 조건 없음. 그대로 쓸지, 학습 손실 신원 모델을 바꿀지 결정)
-- [ ] **학습 시작 전 필수: 정렬 일치도 검증.** 아직 하지 않았다(2026-12-02에 건너뜀). 브라우저 정렬 파이프라인(MediaPipe로 두 눈 검출 → 측정한 눈 템플릿으로 유사 변환, `docs/face-alignment-survey.md`)이 학습용 정렬본과 같은 결과를 내는지 확인한다. UTKFace in-the-wild 원본에서 고정 시드로 표본을 뽑아 이 파이프라인으로 정렬하고, 같은 파일의 정렬본 미러와 눈·코·입 위치 오차를 비교한다. 오차가 크면 학습 입력과 서비스 입력의 분포가 달라 결과 품질이 떨어진다. in-the-wild 원본이 필요하다.
+- [x] **학습 시작 전 필수: 정렬 일치도 검증.** 완료(2026-12-03, 6-6-3). S3 다점 정렬이 val 시드 1에서 6-3 기준을 모두 통과했다. macOS 브라우저 CPU 경로의 결과이며, iPhone 확인은 HTTPS 배포 뒤로 남아 있다. 한계: 고령 비백인 14칸은 S3로 측정되지 않았다(6-6-3). 아래는 처음 적은 항목 설명이다. 파이프라인은 두 눈 맞춤에서 S3로 바뀌었다(6-3-7). 이전 상태: 아직 하지 않았다(2026-12-02에 건너뜀). 브라우저 정렬 파이프라인(MediaPipe로 두 눈 검출 → 측정한 눈 템플릿으로 유사 변환, `docs/face-alignment-survey.md`)이 학습용 정렬본과 같은 결과를 내는지 확인한다. UTKFace in-the-wild 원본에서 고정 시드로 표본을 뽑아 이 파이프라인으로 정렬하고, 같은 파일의 정렬본 미러와 눈·코·입 위치 오차를 비교한다. 오차가 크면 학습 입력과 서비스 입력의 분포가 달라 결과 품질이 떨어진다. in-the-wild 원본이 필요하다.
 
 ## 6. 정렬 일치도 검증 (제안, 2026-12-02, 측정 전)
 
@@ -464,7 +464,181 @@ delta_geo calibration: val seed 2, 316 sampled, 313 used, 3 skipped
 - 파이프라인(템플릿, padding, 검출기)을 고친 뒤 시드 1의 새 표본으로 다시 판정한다.
 - 그래도 맞출 수 없으면 6-4의 선택지 B로 넘어간다.
 
-### 6-4. 두 선택지 비교 (제안, 결정은 프론트엔드 담당자와 함께)
+#### 6-3-5. 6-3 측정 결과 (2026-12-03, 기준 그대로 판정)
+
+판정: **불합격.** 기하(주 기준), SSIM 안전장치, MiVOLO 나이 기준 모두 통과하지 못했다. 진단 부분집합에서도 모두 불합격이다.
+
+- 이 결과는 **브라우저 CPU 경로**를 나타낸다. Python MediaPipe 1.2.3(CPU)으로 측정했고, macOS에서 6-5를 통과한 것은 CPU 경로뿐이다(6-5-2, 6-5-3). GPU 경로의 결과로 볼 수 없다.
+- 실행: `.venv/bin/python eval/alignment_check.py`, 기준 커밋 `d01a708`. 스크립트는 측정 전에 커밋되지 않았다(미추적 상태로 실행, SHA-256 `4b7c83d732537b301b51d19cd612d4589b89def3a3b8c0cecfcb3c5dac109c65`). 결과를 본 뒤 스크립트와 기준은 고치지 않았다.
+- 이미지별 값: `eval/results/alignment/alignment_check_6-3.csv`(커밋하지 않음).
+
+출력 그대로(MediaPipe·torch 경고 줄 제외):
+
+```
+sample: val seed 0, up to 20 per decade x race: 508 drawn, 504 judged
+  excluded (registration failed): 1  20s White: 1
+  excluded (no face (our pipeline)): 3  70s Black: 2, 80s White: 1
+  pairs without dlib S_ref (no dlib face; kept for geometry and age, left out of SSIM): 4
+
+[all judged pairs] n 504
+  6-3-1 translation_px  median 4.095 (<= 2.0)  p95 11.420 (<= 5.0)  FAIL
+  6-3-1 rotation_deg    median 1.096 (<= 1.0)  p95 4.958 (<= 3.0)  FAIL
+  6-3-1 scale_pct       median 4.040 (<= 2.0)  p95 13.569 (<= 5.0)  FAIL
+  6-3-2 SSIM: 70 of 500 images >= S_ref - 0.1388 (need >= 50%), median SSIM(ours) 0.6334 >= median S_ref 0.9847 - 0.1388  FAIL
+  6-3-3 MiVOLO age (ours - official): mean |diff| 1.131 (<= 1.0), mean signed +0.225 (|.| <= 0.5)  FAIL
+
+RESULT (all judged pairs): geometry FAIL (primary), SSIM guard FAIL, MiVOLO age FAIL
+
+DIAGNOSTIC (not judged): pairs whose dlib reproduction is within all three 6-3-0 limits
+
+[diagnostic subset] n 188
+  6-3-1 translation_px  median 3.979 (<= 2.0)  p95 9.975 (<= 5.0)  FAIL
+  6-3-1 rotation_deg    median 0.916 (<= 1.0)  p95 3.895 (<= 3.0)  FAIL
+  6-3-1 scale_pct       median 3.927 (<= 2.0)  p95 10.972 (<= 5.0)  FAIL
+  6-3-2 SSIM: 22 of 188 images >= S_ref - 0.1388 (need >= 50%), median SSIM(ours) 0.6578 >= median S_ref 0.9914 - 0.1388  FAIL
+  6-3-3 MiVOLO age (ours - official): mean |diff| 1.029 (<= 1.0), mean signed +0.155 (|.| <= 0.5)  FAIL
+```
+
+연령대 × 인종별 MiVOLO 예측 나이 차이(우리 − 공식)는 33칸 중 절댓값 평균이 가장 큰 칸이 60대 Asian(n 10, 2.035년), 80대 Black(n 4, 1.922년), 60대 Indian(n 16, 1.764년)이다. 전체 칸 수치는 실행 로그와 CSV에 있다. 작은 칸(n ≤ 10)은 흔들림이 크다.
+
+참고 사항:
+- 분리 규칙으로 제외된 다중 얼굴 원본은 0건이다.
+- "no face (our pipeline)" 3건과 "registration failed" 1건은 6-3 표본 규칙(얼굴이 검출된 것만 사용)에 따라 판정에서 뺐다. 판정은 이 4건과 관계없이 불합격이다.
+- 진단 부분집합에서도 이동 중앙값이 약 4px로 전체와 거의 같다. 따라서 큰 잔여는 공식 정렬본 쪽 흔들림보다 우리 파이프라인에서 온다고 본다.
+- 부호 있는 값(진단, 판정에 쓰지 않음): 회전 중앙값 +0.389°, 크기 중앙값 +1.004%(양수 57%). 절댓값 중앙값(1.1°, 4.0%)에 비해 치우침은 작아, 한 방향의 고정 오프셋보다는 이미지별 흩어짐이 크다.
+- 추론: 공식 정렬본은 dlib 68점 중 33점을 템플릿에 맞추고, 우리 파이프라인은 MediaPipe 두 눈 중심만 맞춘다. 이 추론은 6-3-6에서 검증했다(처음 기록에서 "68점 전체"라고 쓴 것을 바로잡음).
+- 다음(6-3-4): 기준값은 바꾸지 않는다. 기획 담당자의 결정(2026-12-03)에 따라 파이프라인을 고친 뒤 시드 1의 새 표본으로 다시 판정한다. 선택지 B로는 아직 넘어가지 않는다.
+
+#### 6-3-6. 원인 검증 (2026-12-03, 진단, 판정 아님)
+
+- 가설: dlib은 33점을 최소제곱으로 맞추므로, 공식 정렬본의 눈은 템플릿 주위로 흩어진다(약 3~4px, 눈 사이 거리 표준편차 약 7%). 우리 파이프라인은 두 눈을 평균 위치에 정확히 고정한다. 그렇다면 우리 잔여는 공식 정렬본 자신의 눈이 템플릿에서 벗어난 만큼이어야 한다.
+- 방법: 6-3-5의 504쌍(val 시드 0, 이미 판정에 쓴 표본)에서 공식 정렬본에 MediaPipe를 돌려 눈 중심 E를 구한다. 템플릿 눈 T로 보내는 유사 변환 E → T를 6-3-1과 같은 방식으로 분해해 "예측 잔여"를 만들고, CSV의 실제 잔여와 비교한다. 새 판정을 하지 않았고, 이 결과로 정한 설정값도 없다. 재현: `.venv/bin/python eval/alignment_cause_check.py`(6-3-5의 CSV `eval/results/alignment/alignment_check_6-3.csv`가 있어야 한다).
+
+```
+pairs 504, official chip without MediaPipe face 5, used 499
+official-chip eye deviation from template (mean of both eyes, px): median 3.199  p95 8.364
+
+predicted (from official eye deviation) vs measured residual
+  rotation_deg (signed)  pearson 0.871  spearman 0.892  slope 0.917  |measured| median 1.096  |measured - predicted| median 0.311
+  scale_pct (signed)     pearson 0.939  spearman 0.961  slope 0.898  |measured| median 4.005  |measured - predicted| median 0.969
+  translation_px (mag.)  pearson 0.946  spearman 0.946  |measured| median 4.062  predicted median 4.044
+  translation vs eye dev pearson 0.861  spearman 0.890
+
+if the eye-deviation part were removed (diagnostic, rotation and scale only):
+  rotation_deg median 0.311  p95 1.824
+  scale_pct    median 0.969  p95 3.694
+```
+
+- 결론: 가설과 맞는다. 공식 정렬본의 눈 편차로 예측한 잔여가 실제 잔여와 강하게 상관한다(회전 0.87, 크기 0.94, 이동 크기 0.95). 기울기도 약 0.9다. 예측분을 빼면 회전과 크기의 중앙값이 6-3-1 한계(1°, 2%) 안으로 들어온다. 큰 잔여의 대부분은 맞추는 점의 선택(두 눈 대 33점)에서 온다.
+- 한계: 공식 정렬본의 눈 위치도 MediaPipe로 쟀으므로 MediaPipe의 측정 흔들림이 양쪽에 들어 있다. 이동은 CSV에 크기만 있어 부호로 비교하지 못했다. 예측분을 뺀 값은 판정이 아니며, 새 파이프라인의 성능을 뜻하지 않는다.
+
+#### 6-3-7. 제안: 다점 정렬 (2026-12-03, 제안, 승인 전 구현하지 않음)
+
+dlib의 점 선택 (원 소스 `dlib/image_transforms/interpolation.h`의 `get_face_chip_details`, 2026-12-03 확인):
+- 68점 중 17번부터 쓰고, 눈썹(17~26)과 아랫입술(55~59, 65~67)을 뺀다. 턱선(0~16)도 쓰지 않는다. 남는 점은 33개(27~54, 60~64)로, 코, 두 눈, 바깥 입술 윗부분과 입꼬리, 안쪽 입술 윗부분이다.
+- 이 점들을 평균 얼굴 모양(padding 반영)에 `find_similarity_transform`으로 맞춘다. 이 함수가 최소제곱(동일 가중)으로 푸는지는 이 파일에서 확인하지 못했다(미확인).
+- 눈썹과 아랫입술을 뺀 이유는 소스에 적혀 있지 않다. 표정(눈썹 올림, 입 벌림)의 영향을 줄이기 위한 것으로 추정한다.
+
+템플릿:
+- train 분할의 공식 정렬본에 MediaPipe(CPU, 고정 버전과 모델)를 돌려 478점 각각의 평균 위치(x, y)를 정렬본 좌표(200px)로 구한다. 정렬본은 이미 공식 좌표계에 있으므로 단순 평균이 곧 그 좌표계의 템플릿이다.
+- 표본: train, 시드 10, 연령대 × 인종 칸마다 최대 100장. 얼굴이 검출되지 않은 정렬본은 빼고 수를 보고한다.
+- 결과는 `eval/parity/align_template.json`(생성 파일, 478점 좌표와 만든 표본 정보)에 두고, `align_config.json`에 그 파일의 SHA-256을 고정한다. Python과 브라우저가 같은 파일을 읽는다.
+
+맞춤:
+- 새 사진의 MediaPipe 랜드마크 중 아래 부분집합을 템플릿의 같은 점에 최소제곱 유사 변환(회전, 균일 크기, 이동, 반사 없음)으로 맞춘다. S0~S2는 동일 가중, S3는 아래 가중치를 쓴다. 닫힌 해(Umeyama 방식)라 Python과 JavaScript에서 같은 식으로 구현할 수 있다. 보간과 크롭(`warp`)은 지금 그대로 쓴다.
+- 맞춤 방향(측정 전 고정, 2026-12-03): dlib과 같이 템플릿 → 사진 방향으로 맞춘 뒤(사진 좌표에서 오차 최소화, dlib 소스의 `find_similarity_transform(chip_points, img_points)`) 역변환해 크롭한다. 반대 방향(사진 → 템플릿)으로 맞추면 잡음이 있는 쪽이 원점이 되어 크기가 작게 추정되는 쏠림(회귀 희석)이 생길 수 있다. 두 점만 쓰는 S0은 정확히 맞으므로 방향과 관계없다.
+- 부분집합 후보 (MediaPipe `FaceLandmarksConnections` 그룹 기준, 측정 전 고정):
+
+| 후보 | 점 | 점 수 | 이유 |
+|---|---|---|---|
+| S0 (현재) | 두 눈 중심(33·133, 362·263 평균) | 2 | 비교용 기준선 |
+| S1 (dlib 대응) | 두 눈 윤곽(LEFT_EYE, RIGHT_EYE) + 코(NOSE) + 윗입술(바깥 61,185,40,39,37,0,267,269,270,409,291, 안쪽 78,191,80,81,82,13,312,311,310,415,308) | 32 + 24 + 22 = 78 | dlib 33점과 같은 부위. 눈썹, 아랫입술, 얼굴 윤곽을 뺀다 |
+| S2 | 두 눈 윤곽 + 코 | 56 | 입은 표정에 가장 민감하므로 뺐을 때를 비교 |
+| S3 (가중 dlib 대응, 2026-12-03 추가) | S1과 같은 78점, 부위별 가중 | 78 | 부위마다 가중치 합이 dlib 33점 중 그 부위의 점 수와 같도록 한다. 동일 가중이면 점이 많은 부위가 지배한다 |
+
+  - S3 가중치: dlib 33점의 부위별 점 수는 두 눈 12(36~47), 코 9(27~35), 윗입술 12(바깥 48~54의 7, 안쪽 60~64의 5)다. 점마다 가중치 = dlib 부위 점 수 / MediaPipe 부위 점 수이므로 두 눈 12/32 = 0.375, 코 9/24 = 0.375, 윗입술 12/22 ≈ 0.545다. 따라서 S1과의 차이는 사실상 윗입술 비중(S1 22/78 ≈ 28%, S3 12/33 ≈ 36%)이다.
+  - S3는 개발 표본을 하나도 측정하기 전에 추가했다(기획 담당자 결정).
+
+  - 윗입술·아랫입술 분할은 MediaPipe 입술 연결의 위·아래 경로를 따른 것이다. 두 집합을 합치면 LIPS 40점과 같고 겹치는 점은 없다(확인함).
+  - 홍채(468~477)는 dlib에 대응 부위가 없어 넣지 않는다.
+
+개발 규칙:
+- 템플릿 제작과 모든 선택(부분집합 등)은 train 분할에서만 한다. train 원본과 train 정렬본을 쓴다.
+- val의 시드 0~5 표본은 개발에 쓰지 않는다. val 시드 1은 마지막 6-3 판정에만 쓴다.
+- 개발 표본: train, 시드 11, 칸마다 최대 20장(템플릿 표본 시드 10과 겹치지 않게). 6-3과 같은 측정(6-3-1 기하, 6-3-2 SSIM, 6-3-3 MiVOLO)을 후보마다 한다.
+- 선택 규칙(측정 전 고정): 개발 표본에서 6-3-1의 세 항목을 모두 통과한 후보 중, 이동·회전·크기 중앙값을 각 한계로 나눠 더한 값이 가장 작은 것을 고른다. 통과한 후보가 없으면 고르지 않고 기획 담당자에게 보고한다.
+- train 확인: 고른 후보를 train 시드 12의 새 표본(시드 10, 11과 겹치지 않게)에서 같은 측정으로 다시 확인한다. 통과해야 다음 단계로 간다. 통과의 뜻(측정 전 고정, 2026-12-03): 6-3 판정과 같이 6-3-1, 6-3-2, 6-3-3을 모두 통과하는 것. 6-3-2의 S_ref는 같은 train 이미지의 dlib 재현으로 구하고, 대응 제외는 6-3-0-3의 분리 규칙만 쓴다.
+- 표본 크기(승인, 2026-12-03): 템플릿 칸당 100장, 개발과 확인 칸당 20장. 칸이 그보다 작으면 전부 쓰고 실제 장수를 기록한다.
+- 최종 판정: val 시드 1, 6-3의 표본 규칙과 기준을 그대로 쓴다. 판정 전에 스크립트, 템플릿 파일, 설정을 커밋한다.
+- 시드 1 표본 (결정, 2026-12-03, 기획 담당자): 시드 0 표본 파일을 뺀다. 시드 0 결과로 원인을 찾고 파이프라인을 바꿨기 때문이다. 시드 4 표본 파일은 빼지 않는다. 최종 판정 표본의 칸별 장수를 보고한다.
+
+승인 뒤 할 일 (6-3-7 승인과 train 확인 통과 후):
+- `eval/align.py`가 `align_config.json`의 `delegate`를 읽게 한다.
+- 브라우저 일치 페이지(`eval/parity/`)에 같은 맞춤을 구현하고, 파이프라인이 바뀌었으므로 6-5를 다시 실행한다.
+- 이제부터 판정 실행 전에는 스크립트를 먼저 커밋한다.
+
+#### 6-3-8. train 개발 결과 (2026-12-03, train 분할만 사용)
+
+결과: **S3 선택, train 시드 12 확인 통과.** 이 단계는 판정이 아니다. 최종 판정은 val 시드 1에서 한다. 모든 수치는 Python MediaPipe CPU 경로다.
+
+실행(스크립트 `eval/align_dev.py`, 맞춤 함수 `eval/align.py`의 `similarity_from_points`):
+- `.venv/bin/python eval/align_dev.py --template`
+- `.venv/bin/python eval/align_dev.py --select`
+- `.venv/bin/python eval/align_dev.py --confirm S3`
+
+이미지별 값은 `eval/results/alignment/align_dev_select_seed11.csv`와 `align_dev_confirm_seed12_S3.csv`에 있다(커밋하지 않음).
+
+템플릿 (train 시드 10, 칸당 최대 100장):
+- 2,800장을 뽑아 2,763장을 썼다. 37장은 정렬본에서 MediaPipe 얼굴이 검출되지 않았다.
+- 100장보다 작은 칸은 전부 썼다: 40대 Others 96, 50대 Asian 91, 50대 Others 45, 60대 Asian 75, 60대 Others 10, 70대 Asian 68, 70대 Black 70, 70대 Indian 37, 70대 Others 2, 80대 Asian 52, 80대 Black 33, 80대 Indian 17, 80대 Others 4. 나머지 22칸은 100장이다.
+- 정렬본 사이 점 흩어짐(평균 표준편차 x, y): 눈 3.58, 2.97px, 코 4.65, 3.42px, 윗입술 4.63, 3.62px.
+- 템플릿의 두 눈 중심은 (61.84, 60.50), (135.78, 60.40)으로, 기존 두 눈 템플릿 (61.22, 60.75), (136.31, 60.53)과 0.7px 안에서 같다.
+- 파일 `eval/parity/align_template.json`, SHA-256 `475c45020c496546bd26bb4ced7abb063a0bd4526d13dc26b59e41a5dacc47be`. `align_config.json`의 `multipoint_template_sha256`에 고정했다.
+
+선택 (train 시드 11, 칸당 최대 20장, 시드 10과 겹치지 않음): 440장을 뽑아 435쌍을 판정했다. 5장은 원본에서 우리 파이프라인이 얼굴을 찾지 못했다.
+
+| 후보 | 이동 중앙값 / p95 (px) | 회전 중앙값 / p95 (°) | 크기 중앙값 / p95 (%) | 6-3-1 | SSIM (≥ 50%) | MiVOLO \|차이\| / 부호 | 점수 |
+|---|---|---|---|---|---|---|---|
+| S0 | 4.290 / 10.828 | 1.065 / 4.729 | 3.953 / 11.872 | FAIL | 64/434 FAIL | 1.168 / +0.055 FAIL | 5.187 |
+| S1 | 1.105 / 2.957 | 0.530 / 1.898 | 0.979 / 3.897 | PASS | 359/434 PASS | 0.818 / +0.075 PASS | 1.572 |
+| S2 | 2.138 / 4.776 | 1.015 / 4.134 | 2.416 / 7.017 | FAIL | 157/434 FAIL | 1.041 / +0.011 FAIL | 3.292 |
+| S3 | 1.084 / 2.959 | 0.569 / 1.990 | 0.908 / 3.818 | PASS | 360/434 PASS | 0.814 / +0.038 PASS | 1.564 |
+
+- 고정 규칙에 따라 S3를 골랐다. S1과의 점수 차이(0.008)는 아주 작다. 두 후보는 사실상 같은 수준이며, 규칙이 S3를 가리켰을 뿐이다.
+- 입을 뺀 S2는 기하 기준을 통과하지 못했다. 윗입술 점이 크기와 회전을 잡는 데 기여하는 것으로 보인다(추정).
+
+확인 (train 시드 12, 칸당 최대 20장, 시드 10, 11과 겹치지 않음): 413장을 뽑아 407쌍을 판정했다. 5장은 얼굴 미검출, 1장은 정합 실패로 뺐다.
+
+```
+[S3, train seed 12] n 407
+  6-3-1 translation_px  median 1.127 (<= 2.0)  p95 3.261 (<= 5.0)  PASS
+  6-3-1 rotation_deg    median 0.514 (<= 1.0)  p95 2.140 (<= 3.0)  PASS
+  6-3-1 scale_pct       median 0.903 (<= 2.0)  p95 4.206 (<= 5.0)  PASS
+  6-3-2 SSIM: 347 of 407 images >= S_ref - 0.1388 (need >= 50%), median SSIM(ours) 0.9184 >= median S_ref 0.9848 - 0.1388  PASS
+  6-3-3 MiVOLO age (ours - official): mean |diff| 0.854 (<= 1.0), mean signed +0.076 (|.| <= 0.5)  PASS
+
+by race (reported only):
+  White   n 137  translation median 1.081  |rotation| median 0.512  |scale| median 0.857  age mean |diff| 0.823  signed +0.280
+  Black   n  98  translation median 1.165  |rotation| median 0.570  |scale| median 1.135  age mean |diff| 1.059  signed -0.076
+  Asian   n  45  translation median 0.992  |rotation| median 0.409  |scale| median 0.835  age mean |diff| 0.823  signed +0.082
+  Indian  n  88  translation median 1.227  |rotation| median 0.592  |scale| median 1.060  age mean |diff| 0.751  signed -0.006
+  Others  n  39  translation median 1.000  |rotation| median 0.377  |scale| median 0.642  age mean |diff| 0.720  signed -0.077
+
+CONFIRMATION (S3, train seed 12): PASS (geometry PASS, SSIM PASS, age PASS)
+```
+
+한계:
+- 칸 범위: 시드 10 템플릿 표본이 작은 칸의 train 이미지를 모두 가져갔다. 그래서 시드 11과 12에는 13칸이 비어 있다: 50대 이상 Asian(4칸), 40대 이상 Others(5칸), 70대·80대 Black과 Indian(4칸). 시드 12에서는 40대 Asian(5장)과 60대 Indian(8장)도 작다. 따라서 train 결과는 고령 비백인 얼굴을 거의 다루지 않는다. ~~val 시드 1 판정 표본은 따로 뽑으므로 이 칸들이 들어간다.~~ (바로잡음, 2026-12-03: 틀린 예상이었다. val 시드 1 표본에도 고령 비백인 14칸이 비어 있다. 6-6-3 참고.)
+- 인종별 MiVOLO 나이 차이는 Black에서 절댓값 평균 1.059년으로, 전체 기준(1.0년)을 넘는다. 인종별 값은 판정 기준이 아니며 보고만 한다.
+- 시드 11의 S0 결과(이동 중앙값 4.29px)는 val 시드 0의 결과(6-3-5, 4.10px)와 비슷하다.
+
+다음(아직 하지 않음):
+- `align.py`가 `align_config.json`의 `delegate`를 읽게 한다.
+- S3의 점 목록과 가중치를 `align_config.json`에 옮기고, `align.align()`이 S3를 쓰게 한다.
+- 브라우저 일치 페이지에 같은 맞춤을 구현하고 6-5를 다시 실행한다.
+- `alignment_check.py`를 val 시드 1(시드 0 파일 제외)로 바꾸고 칸별 장수를 출력하게 한다. 스크립트를 커밋한 뒤 판정한다.
+
+### 6-4. 두 선택지 비교와 결정
 
 - 선택지 A: 공식 정렬본으로 학습하고, 브라우저 파이프라인을 공식 정렬 방식에 맞춘다(6-3으로 검증).
 - 선택지 B: in-the-wild 원본에 브라우저 파이프라인 자체를 적용해 학습용 크롭을 다시 만든다.
@@ -478,9 +652,16 @@ delta_geo calibration: val seed 2, 316 sampled, 313 used, 3 skipped
 | 문헌 베이스라인(CAAE 등)과의 비교 | 문헌이 쓰는 공식 정렬본과 같아 비교가 쉽다 | 입력이 문헌과 달라 수치를 문헌과 직접 비교하기 어렵다. 우리 베이스라인끼리는 같은 크롭으로 다시 학습하므로 내부 비교는 유지된다 |
 | 원본 필요 | 검증에만 필요 | 학습 데이터 생성에 필요 |
 
-- 결정하지 않는다. 사용자와 프론트엔드 담당자가 정한다.
+- 결정 (2026-12-02, 기획 담당자): **선택지 A**(공식 정렬본으로 학습, 브라우저 파이프라인을 공식 정렬 방식에 맞춤), 랜드마크 모델은 **MediaPipe Face Landmarker**.
+- 결정은 기획 담당자가 하고, 프론트엔드 담당자는 서비스 쪽 구현과 테스트를 맡는다.
+- 근거 (기획 담당자 확인, 2026-12-02):
+  - A의 전제였던 두 추론(정렬본 레시피, 파일 대응)이 6-3-0에서 사실로 확인되었다.
+  - A는 MiVOLO 수용 결과(4-6-1)와 기존 분할을 그대로 쓰고, 데이터 손실이 없으며, 문헌 베이스라인과 비교하기 쉽다.
+  - 선택지 B의 단점: 랜드마크 모델을 바꿀 때마다 학습 크롭을 다시 만들고 모든 모델을 다시 학습해야 한다. 또 검출 실패로 고령과 비백인 표본이 빠질 수 있다(이미 작은 칸이다).
+  - MediaPipe Face Landmarker는 모델 카드상 Apache-2.0이고(6-2-1), 같은 모델을 Python과 브라우저에서 쓸 수 있으며, 정렬본에서 눈 템플릿을 이미 측정했다. dlib 68점 모델은 브라우저 실행이 불확실하고 상업 사용 불가 조건이 있어 검증 전용으로 둔다.
+- 다음 순서: 6-5(Python-브라우저 일치)를 먼저 하고, 그 뒤 6-3(정렬 일치도)을 측정한다.
 
-### 6-5. Python-브라우저 일치 단계 (제안, 고르는 랜드마크 모델에 공통)
+### 6-5. Python-브라우저 일치 단계 (기준은 제안, MediaPipe Face Landmarker에 적용)
 
 Python에서 한 검증이 브라우저에도 적용되려면, 두 환경이 같은 입력에서 같은 랜드마크와 같은 크롭을 내야 한다.
 
@@ -492,3 +673,347 @@ Python에서 한 검증이 브라우저에도 적용되려면, 두 환경이 같
   - 크롭: 같은 크기에서 픽셀 평균 절대 차이 ≤ 1/255 수준(8비트 한 단계 이하)의 중앙값.
 - 브라우저는 WASM과 GPU 경로를 모두 잰다. GPU delegate가 WebGL인지 WebGPU인지 미확인이라 둘 다 확인 대상이다.
 - 이 단계를 통과하지 못하면 Python에서 한 6-3 결과를 브라우저 결과로 간주하지 않는다.
+
+#### 6-5-1. 준비 (2026-12-02, 아직 실행하지 않음)
+
+고정값 (`eval/parity/align_config.json` 한 파일에 두고 Python과 브라우저가 같이 읽는다):
+- 모델 파일: `ml/models/face_landmarker.task`, SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`. Python과 브라우저 모두 실행 전에 해시를 확인하고, 다르면 멈춘다.
+- 런타임: Python `mediapipe==1.2.3`(`eval/requirements-alignment.txt`), 웹 `@mediapipe/tasks-vision@1.2.3`(jsDelivr에서 버전 고정으로 불러옴).
+- 파이프라인: 얼굴 1개 검출, 눈 중심 = 눈 양 끝점 평균(왼쪽 33, 133 / 오른쪽 362, 263), 템플릿 왼쪽 눈 (61.22, 60.75), 오른쪽 눈 (136.31, 60.53), 크기 200px. 템플릿은 정렬본 991장에서 잰 MediaPipe 눈 중심 평균이다(`eval/landmark_stats.py`).
+- 워프: 두 눈으로 정해지는 유사 변환, bilinear, 픽셀 중심은 i + 0.5, 원본 밖은 검정, 반올림은 floor(x + 0.5). cv2 대신 직접 구현해 JS와 같은 계산을 한다.
+
+구현:
+- Python: `eval/align.py`(파이프라인), `eval/parity.py`(표본 내보내기, Python 실행, 비교).
+- 브라우저: `eval/parity/index.html`, `eval/parity/parity.js`. 제품 UI(`web/`)와 분리된 검증 전용 페이지다. 프론트엔드 담당자가 나중에 같은 파이프라인을 제품에 통합한다.
+- 브라우저는 CPU(WASM)와 GPU delegate를 각각 실행한다. GPU 쪽 실제 백엔드(WebGL 또는 WebGPU)는 라이브러리가 알려 주지 않아, WebGL 렌더러 문자열과 `navigator.gpu` 유무를 결과에 함께 기록한다.
+- 입력 디코딩: Python은 PIL, 브라우저는 `createImageBitmap(..., { colorSpaceConversion: "none" })`로 같은 무손실 PNG를 읽는다.
+
+준비 중 확인한 것:
+- `eval/align.py` 자체 검사: 두 눈이 템플릿으로 정확히 옮겨지고, 항등 변환이 원본을 그대로 돌려준다.
+- 정렬본 한 장을 정렬한 뒤 다시 검출한 눈 위치는 (60.66, 60.79), (137.42, 60.69)로, 템플릿과 약 1px 안에서 맞았다.
+- JS 워프와 Python 워프를 Node로 같은 합성 이미지에 돌린 결과, 변환 파라미터와 120,000개 출력값이 모두 같았다. 남는 차이의 원인은 랜드마크 검출(런타임, delegate)과 디코딩뿐이다.
+- 표본: val 시드 3에서 원본이 있는 30장, 6-3 표본(시드 0)과 겹치지 않게 뽑아 `eval/results/parity/inputs/`에 PNG로 내보냈다(커밋 제외). Python 쪽은 30장 모두 얼굴을 검출했다.
+
+브라우저 결과를 Python으로 가져오는 방법 (제안):
+1. 저장소 루트에서 `python3 -m http.server 8000`을 실행하고 `http://localhost:8000/eval/parity/`를 연다. 로컬 서버라 이미지가 밖으로 나가지 않는다.
+2. 페이지에서 `eval/results/parity/inputs` 폴더를 고르고 CPU, GPU 버튼을 누른다. 페이지가 결과를 JSON 파일(랜드마크 478점, 200px 크롭 원시 RGB의 base64, 브라우저와 GPU 정보)로 내려받게 한다.
+3. 내려받은 파일을 `eval/results/parity/browser_*.json`으로 옮긴다.
+4. `.venv/bin/python eval/parity.py --compare`로 Python 결과와 비교한다. 브라우저와 기기마다 파일을 하나씩 두면 한 번에 모두 비교한다.
+
+#### 6-5-2. macOS 결과 (2026-12-02, 기준 그대로 판정)
+
+실행: 사용자가 macOS(Apple M4)의 Chrome 158과 Safari 27.2에서 CPU, GPU 경로를 각각 실행했다. 각 결과 파일의 `userAgent`와 `delegate`가 파일 이름(`browser_{chrome,safari}_{cpu,gpu}.json`)과 일치하는 것을 확인했다. 네 파일 모두 모델 해시 일치, tasks-vision 1.2.3, 30장 모두 얼굴 검출.
+
+`.venv/bin/python eval/parity.py --compare` 출력 (UA 줄 생략 없이 그대로):
+
+```
+browser_chrome_cpu.json: delegate CPU, tasks-vision 1.2.3, model hash ok True
+  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36
+  compared 30, missing on either side 0
+  eye-corner landmark diff / IOD: median 0.002 % (<= 0.5), max 0.028 % (<= 2.0)
+  all-landmark diff / IOD (median per image), median over images: 0.001 % (reported only)
+  crop mean abs pixel diff: median 0.004 (<= 1.0), max 0.091
+  RESULT: PASS
+
+browser_chrome_gpu.json: delegate GPU, tasks-vision 1.2.3, model hash ok True
+  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36
+  compared 30, missing on either side 0
+  eye-corner landmark diff / IOD: median 1.310 % (<= 0.5), max 2.877 % (<= 2.0)
+  all-landmark diff / IOD (median per image), median over images: 1.077 % (reported only)
+  crop mean abs pixel diff: median 2.945 (<= 1.0), max 7.246
+  RESULT: FAIL
+
+browser_safari_cpu.json: delegate CPU, tasks-vision 1.2.3, model hash ok True
+  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15
+  compared 30, missing on either side 0
+  eye-corner landmark diff / IOD: median 0.002 % (<= 0.5), max 0.028 % (<= 2.0)
+  all-landmark diff / IOD (median per image), median over images: 0.001 % (reported only)
+  crop mean abs pixel diff: median 0.004 (<= 1.0), max 0.091
+  RESULT: PASS
+
+browser_safari_gpu.json: delegate GPU, tasks-vision 1.2.3, model hash ok True
+  Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15
+  compared 30, missing on either side 0
+  eye-corner landmark diff / IOD: median 1.310 % (<= 0.5), max 2.877 % (<= 2.0)
+  all-landmark diff / IOD (median per image), median over images: 1.077 % (reported only)
+  crop mean abs pixel diff: median 2.945 (<= 1.0), max 7.246
+  RESULT: FAIL
+```
+
+| 브라우저 | 경로 | 판정 |
+|---|---|---|
+| Chrome 158 | CPU (WASM) | PASS |
+| Chrome 158 | GPU | FAIL (눈 랜드마크 중앙값 1.310%, 최대 2.877%, 크롭 차이 중앙값 2.945) |
+| Safari 27.2 | CPU (WASM) | PASS |
+| Safari 27.2 | GPU | FAIL (같은 수치) |
+
+- 결과 파일끼리 대조: Chrome GPU와 Safari GPU는 랜드마크 최대 차이 0px, 크롭 30장 모두 같다. Chrome CPU와 Safari CPU도 서로 완전히 같다. 같은 브라우저의 CPU와 GPU 사이 랜드마크 최대 차이는 6.62px다.
+- 두 브라우저의 GPU 결과가 비트 단위로 같은 이유는 확인하지 않았다. WebGL 렌더러 문자열은 Chrome이 "ANGLE (Apple, ANGLE Metal Renderer: Apple M4)", Safari가 "Apple GPU"로 서로 다르게 기록되었다. 파일의 기록 시각과 UA도 서로 달라 같은 파일을 복사한 것은 아니다.
+- 따라서 macOS에서는 CPU 경로만 6-5를 통과했다. 6-3을 Python에서 측정한 결과는 CPU 경로의 브라우저 결과로만 간주할 수 있다. GPU 경로를 쓸지, 쓴다면 어떻게 할지는 기획 담당자가 정한다.
+- iPhone: HTTPS로 배포한 뒤 확인한다. 일반 http LAN 접속에서는 secure context가 아니어서 GPU 기능이 꺼질 수 있다. 확인 항목:
+  - CPU 경로의 6-5 일치(같은 30장, 같은 기준).
+  - iPhone에서 랜드마크 검출 시간(CPU). 휴대폰에서의 CPU 비용은 아직 측정하지 않았다.
+
+#### 6-5-3. 결정: 랜드마크 검출은 CPU delegate만 쓴다 (2026-12-02, 기획 담당자)
+
+- 결정: 얼굴 랜드마크 검출(MediaPipe Face Landmarker)은 CPU delegate로만 실행한다. 생성기는 계속 WebGPU를 쓴다.
+- 이유: 랜드마크 검출은 사진마다 한 번만 하고 타임랩스 프레임마다 하지 않으므로 GPU로 얻는 속도 이득이 작다. 그리고 6-5를 통과한 것은 CPU 경로뿐이다.
+- 고정: `eval/parity/align_config.json`에 `"delegate": "CPU"`와 프론트엔드 담당자용 안내를 넣었다. 제품은 랜드마크 검출기를 `baseOptions.delegate = "CPU"`로 만들어야 한다.
+- 추론(확인 안 됨): Chrome GPU와 Safari GPU 결과가 비트 단위로 같고, 두 브라우저의 CPU 결과도 서로 같았다. 따라서 GPU 경로의 차이는 브라우저보다 GPU 계산 자체(정밀도나 연산 구현)에서 오는 것으로 보인다.
+
+#### 6-5-4. S3 파이프라인으로 6-5 다시 실행 (2026-12-03, 준비 완료, 브라우저 결과 대기)
+
+파이프라인이 두 눈 맞춤(S0)에서 S3로 바뀌었으므로 6-5를 다시 실행한다. 기준과 표본(val 시드 3, 30장)은 6-5 그대로다. 이 표본은 파이프라인 선택에 쓰지 않았고, Python과 브라우저의 일치를 확인하는 데만 쓴다.
+
+바뀐 것:
+- `align_config.json`: `fit_name: "S3"`와 `fit_regions`(부위별 점 목록과 dlib 점 수)를 넣었다. 점마다 가중치는 dlib 점 수 / 그 부위 점 개수다. Python과 JS가 같은 식으로 계산한다. 두 눈 템플릿은 S0 비교와 IOD 정규화용으로 남겼다.
+- `eval/align.py`: `align()`의 기본이 S3다. 템플릿 파일 해시를 불러올 때 확인한다. 랜드마크 검출기는 설정의 `delegate`(CPU)로 만든다. 명시한 CPU와 이전 기본값(지정 안 함)은 6-5 입력 30장에서 478점 모두 차이가 0이었다.
+- 설정의 S3 점 목록과 가중치는 train에서 고른 `eval/align_dev.py`의 S3와 정확히 같다(비교 확인).
+- 브라우저 페이지(`eval/parity/`): 템플릿 파일을 불러와 해시를 확인하고, 같은 가중 최소제곱 맞춤을 한다. CPU 경로만 남겼다(실행 버튼 하나, 설정의 `delegate`). 결과 파일 이름은 `browser_S3_cpu_<시각>.json`이고, 메타에 `pipeline`과 템플릿 해시를 기록한다.
+- `eval/parity.py`:
+  - Python 결과를 `python_S3.npz`로 저장한다. 이전 S0 결과 `python.npz`는 덮어쓰지 않는다.
+  - `--compare`는 메타의 `pipeline`이 현재 `fit_name`과 같은 브라우저 파일만 비교한다. 이전 S0 파일 4개는 건너뛰었다고 출력한다.
+- 랜드마크 기준의 점: 6-5 기준은 "정렬에 쓰는 점"이다. S0에서는 눈 끝점 4개였고, S3에서는 맞춤에 쓰는 78점이다. 이미지마다 78점 중 최대 차이를 IOD로 나눠 같은 한계(중앙값 0.5%, 최댓값 2%)와 비교한다. 점이 많아져 S0 때보다 엄격하다. 측정 전에 정했다.
+
+브라우저 전 확인:
+- Python: 30장 모두 얼굴을 찾아 `eval/results/parity/python_S3.npz`를 만들었다.
+- JS 맞춤과 워프를 Node에서 Python 랜드마크와 원본 픽셀에 그대로 돌렸다. 30장에서 변환 파라미터의 상대 차이는 최대 9.05e-14, 200px 크롭 3,600,000바이트 중 다른 바이트는 0이었다. 따라서 브라우저와 Python의 차이는 랜드마크 검출과 디코딩에서만 생길 수 있다.
+
+실행 방법: 6-5-1과 같다. Chrome과 Safari에서 페이지를 열어 `eval/results/parity/inputs`를 고르고 Run을 누른다. 내려받은 파일을 `eval/results/parity/`에 두고 `.venv/bin/python eval/parity.py --compare`로 비교한다.
+
+#### 6-5-5. val 시드 1 판정에 더할 보고 항목 (2026-12-03, 기획 담당자, 판정 기준 아님)
+
+판정 스크립트를 커밋하기 전에 아래 보고를 넣는다. 보고만 하고 판정 기준은 바꾸지 않는다.
+- 연령대 × 인종 칸별 잔여(이동, |회전|, |크기|)의 중앙값과 95 백분위수. train 개발 표본에는 고령 비백인 13칸이 비어 있어, 시드 1이 그 칸들을 처음 확인하는 자리다. 전체 중앙값이 나쁜 칸을 가릴 수 있다.
+- 인종별 MiVOLO 예측 나이 차이(절댓값 평균, 부호 있는 평균). train 시드 12에서 Black이 1.059년으로 1.0년을 넘었다.
+- 최종 판정 표본의 칸별 장수(6-3-7 결정).
+
+#### 6-5-6. S3 macOS 결과 (2026-12-03, 기준 그대로 판정)
+
+판정: **Chrome CPU, Safari CPU 모두 통과.** S3 파이프라인에서 Python의 6-3 측정을 브라우저 CPU 경로의 결과로 볼 수 있다(macOS 한정, iPhone은 HTTPS 배포 뒤 확인).
+
+브라우저는 결과 파일에 기록된 UA로 구분했다. 파일 이름은 바꾸지 않았다.
+
+| 파일 | 브라우저 (UA) |
+|---|---|
+| `browser_S3_cpu_1796260363209.json` | Chrome 158 (`AppleWebKit/537.36 ... Chrome/158.0.0.0`) |
+| `browser_S3_cpu_1796260380967.json` | Safari 27.2 (`AppleWebKit/605.1.15 ... Version/27.2 Safari/605.1.15`) |
+
+`.venv/bin/python eval/parity.py --compare` 출력(두 파일 같은 값):
+
+```
+  compared 30, missing on either side 0
+  fit-point landmark diff / IOD (78 points, max per image): median 0.003 % (<= 0.5), max 0.028 % (<= 2.0)
+  all-landmark diff / IOD (median per image), median over images: 0.001 % (reported only)
+  crop mean abs pixel diff: median 0.003 (<= 1.0), max 0.034
+  RESULT: PASS
+```
+
+- 두 파일 모두 `pipeline` S3, 템플릿 해시 일치, 모델 해시 일치, tasks-vision 1.2.3, delegate CPU다.
+- Chrome과 Safari의 결과는 서로 같다(랜드마크 최대 차이 0px, 크롭 30장 모두 같음). 6-5-2의 CPU 결과와 같은 양상이다.
+- 이전 S0 결과 파일 4개는 비교에서 건너뛰었다.
+
+### 6-6. val 시드 1 판정 (6-3 재판정, S3)
+
+#### 6-6-1. 실행 규칙 (2026-12-03, 기획 담당자, 시드 1 실행 전 기록)
+
+- 실행: `.venv/bin/python eval/alignment_check.py`(기본값이 val 시드 1, 시드 0 파일 제외). 스크립트를 커밋한 뒤에 실행한다.
+- 실행이 지표를 하나도 출력하기 전에 오류로 멈추면, 버그를 고치고 다시 실행해도 된다. 이때 오류 내용, 고친 내용, 다시 실행한 사실을 이 절에 기록한다.
+- 지표를 출력하기 전에 하는 수정은 실행을 멈추게 한 버그에만 한정한다. 파이프라인, 표본, 기준은 바꾸지 않는다.
+- 지표를 하나라도 출력한 뒤 멈추면, 고치지 않고 멈춰서 기획 담당자에게 보고한다.
+- 여기서 지표는 표본 장수와 제외 수가 아니라 6-3-1, 6-3-2, 6-3-3 값과 보고용 칸별·인종별 값을 말한다.
+
+#### 6-6-2. 판정 스크립트 검증 (2026-12-03, val 데이터 사용 안 함)
+
+- 방법: `alignment_check.py`에 `--train-seed12` 옵션을 넣어, 6-3-8 확인 표본(train 시드 12, 시드 10, 11과 겹치지 않음)에 그대로 실행했다. 기본값은 계속 val 시드 1(시드 0 파일 제외)이다.
+- 실행: `.venv/bin/python eval/alignment_check.py --train-seed12`. 결과는 `eval/results/alignment/alignment_check_train_seed12.csv`(커밋하지 않음)에 저장된다.
+- 결과: 6-3-8에 기록한 값과 모두 같다. 차이는 없다.
+  - 표본: 413장 추출, 407쌍 판정. 제외는 얼굴 미검출 5, 정합 실패 1.
+  - 이동 1.127 / 3.261px, 회전 0.514 / 2.140°, 크기 0.903 / 4.206%(중앙값 / p95).
+  - SSIM 347/407, 중앙값 0.9184, S_ref 중앙값 0.9848.
+  - MiVOLO 0.854 / +0.076년, 인종별 값(Black 1.059 등)도 같다.
+- 쌍 단위: 407쌍 모두 이동, 회전, 크기, SSIM, S_ref, 두 예측 나이가 `align_dev_confirm_seed12_S3.csv`와 저장 자릿수에서 같다.
+- 새로 추가한 보고(칸별 장수, 칸별 잔여, 인종별 나이 차이)도 이 실행에서 오류 없이 출력되었다.
+
+#### 6-6-3. val 시드 1 판정 결과 (2026-12-03, 기준 그대로 판정)
+
+판정: **통과.** 6-3-1(기하, 주 기준), 6-3-2(SSIM 안전장치), 6-3-3(MiVOLO 나이)를 모두 통과했다. 진단 부분집합도 모두 통과했다.
+
+- 이 결과는 **macOS의 브라우저 CPU 경로**를 나타낸다. Python MediaPipe 1.2.3 CPU로 측정했고, S3 파이프라인은 Chrome과 Safari의 CPU 경로에서 6-5를 통과했다(6-5-6). iPhone 확인은 HTTPS 배포 뒤로 남아 있다(6-5-2의 확인 항목).
+- 실행: `.venv/bin/python eval/alignment_check.py`(기본값). 커밋 `61048a3`(스크립트는 `6fedadf`에서 커밋됨)에서 작업 트리에 변경이 없는 상태로 실행했다. 스크립트 SHA-256은 `0385808aa9769320e810ed302167b69826cfa97e47ba227ffd29cfd60a8ae3c0`이다.
+- 6-6-1 규칙: 실행은 오류 없이 한 번에 끝났다. 수정하거나 다시 실행한 것은 없다.
+- 이미지별 값: `eval/results/alignment/alignment_check_6-3_seed1.csv`(커밋하지 않음).
+
+출력 그대로(MediaPipe·torch 경고 줄 제외):
+
+```
+6-3 alignment check: our pipeline (S3, MediaPipe CPU, represents the browser CPU path) vs official chips
+sample: val seed 1, seed 0 files excluded, up to 20 per decade x race: 356 drawn, 350 judged
+  per cell (judged / drawn): 20s Asian: 20/20, 20s Black: 20/20, 20s Indian: 20/20, 20s Others: 20/20, 20s White: 18/20, 30s Asian: 20/20, 30s Black: 19/20, 30s Indian: 19/20, 30s Others: 8/8, 30s White: 20/20, 40s Black: 20/20, 40s Indian: 20/20, 40s White: 20/20, 50s Black: 11/11, 50s Indian: 20/20, 50s White: 20/20, 60s White: 19/20, 70s White: 19/20, 80s White: 17/17
+  excluded (no face (our pipeline)): 6  20s White: 2, 30s Black: 1, 30s Indian: 1, 60s White: 1, 70s White: 1
+  pairs without dlib S_ref (no dlib face; kept for geometry and age, left out of SSIM): 0
+
+[all judged pairs] n 350
+  6-3-1 translation_px  median 1.018 (<= 2.0)  p95 3.061 (<= 5.0)  PASS
+  6-3-1 rotation_deg    median 0.483 (<= 1.0)  p95 1.795 (<= 3.0)  PASS
+  6-3-1 scale_pct       median 0.833 (<= 2.0)  p95 3.463 (<= 5.0)  PASS
+  6-3-2 SSIM: 298 of 350 images >= S_ref - 0.1388 (need >= 50%), median SSIM(ours) 0.9228 >= median S_ref 0.9847 - 0.1388  PASS
+  6-3-3 MiVOLO age (ours - official): mean |diff| 0.764 (<= 1.0), mean signed +0.122 (|.| <= 0.5)  PASS
+
+RESULT (all judged pairs): geometry PASS (primary), SSIM guard PASS, MiVOLO age PASS
+
+DIAGNOSTIC (not judged): pairs whose dlib reproduction is within all three 6-3-0 limits
+
+[diagnostic subset] n 130
+  6-3-1 translation_px  median 0.897 (<= 2.0)  p95 2.047 (<= 5.0)  PASS
+  6-3-1 rotation_deg    median 0.401 (<= 1.0)  p95 1.402 (<= 3.0)  PASS
+  6-3-1 scale_pct       median 0.777 (<= 2.0)  p95 2.767 (<= 5.0)  PASS
+  6-3-2 SSIM: 114 of 130 images >= S_ref - 0.1388 (need >= 50%), median SSIM(ours) 0.9384 >= median S_ref 0.9908 - 0.1388  PASS
+  6-3-3 MiVOLO age (ours - official): mean |diff| 0.773 (<= 1.0), mean signed +0.126 (|.| <= 0.5)  PASS
+
+Residual by decade x race (reported only, not a criterion):
+  20s Asian   n  20  translation px median 0.938 p95 2.129  |rotation| deg median 0.392 p95 1.863  |scale| % median 0.770 p95 4.634
+  20s Black   n  20  translation px median 1.057 p95 2.595  |rotation| deg median 0.471 p95 1.613  |scale| % median 1.254 p95 3.281
+  20s Indian  n  20  translation px median 1.129 p95 2.277  |rotation| deg median 0.713 p95 1.418  |scale| % median 0.660 p95 2.725
+  20s Others  n  20  translation px median 1.363 p95 4.583  |rotation| deg median 0.762 p95 1.828  |scale| % median 1.064 p95 3.423
+  20s White   n  18  translation px median 1.139 p95 2.936  |rotation| deg median 0.299 p95 3.145  |scale| % median 0.940 p95 2.873
+  30s Asian   n  20  translation px median 0.795 p95 2.004  |rotation| deg median 0.363 p95 0.915  |scale| % median 0.445 p95 2.392
+  30s Black   n  19  translation px median 1.141 p95 2.811  |rotation| deg median 0.586 p95 1.334  |scale| % median 1.389 p95 3.413
+  30s Indian  n  19  translation px median 0.947 p95 2.257  |rotation| deg median 0.225 p95 1.002  |scale| % median 0.678 p95 2.273
+  30s Others  n   8  translation px median 0.731 p95 1.301  |rotation| deg median 0.444 p95 0.973  |scale| % median 0.660 p95 1.179
+  30s White   n  20  translation px median 1.155 p95 3.624  |rotation| deg median 0.589 p95 2.130  |scale| % median 1.037 p95 3.435
+  40s Black   n  20  translation px median 0.946 p95 6.275  |rotation| deg median 0.827 p95 2.753  |scale| % median 0.643 p95 6.315
+  40s Indian  n  20  translation px median 0.827 p95 4.286  |rotation| deg median 0.447 p95 1.791  |scale| % median 0.632 p95 2.706
+  40s White   n  20  translation px median 0.846 p95 2.317  |rotation| deg median 0.482 p95 1.707  |scale| % median 0.920 p95 3.379
+  50s Black   n  11  translation px median 1.046 p95 3.005  |rotation| deg median 0.305 p95 0.979  |scale| % median 0.371 p95 2.818
+  50s Indian  n  20  translation px median 1.316 p95 2.844  |rotation| deg median 0.943 p95 1.532  |scale| % median 1.143 p95 3.631
+  50s White   n  20  translation px median 0.911 p95 1.667  |rotation| deg median 0.263 p95 1.517  |scale| % median 0.576 p95 2.238
+  60s White   n  19  translation px median 0.924 p95 1.656  |rotation| deg median 0.588 p95 1.664  |scale| % median 0.983 p95 2.284
+  70s White   n  19  translation px median 1.010 p95 3.177  |rotation| deg median 0.437 p95 1.524  |scale| % median 0.909 p95 2.476
+  80s White   n  17  translation px median 1.839 p95 2.835  |rotation| deg median 0.727 p95 2.966  |scale| % median 1.100 p95 7.000
+
+MiVOLO age difference (ours - official) by race (reported only):
+  White   n 133  mean |diff| 0.701  mean signed +0.181
+  Black   n  70  mean |diff| 0.626  mean signed -0.025
+  Asian   n  40  mean |diff| 0.785  mean signed +0.273
+  Indian  n  79  mean |diff| 0.968  mean signed +0.142
+  Others  n  28  mean |diff| 0.798  mean signed -0.059
+
+MiVOLO age difference by decade x race (reported only):
+  20s Asian   n  20  mean |diff| 0.824  mean signed +0.393
+  20s Black   n  20  mean |diff| 0.573  mean signed -0.079
+  20s Indian  n  20  mean |diff| 0.697  mean signed +0.264
+  20s Others  n  20  mean |diff| 0.873  mean signed -0.188
+  20s White   n  18  mean |diff| 0.522  mean signed +0.113
+  30s Asian   n  20  mean |diff| 0.746  mean signed +0.153
+  30s Black   n  19  mean |diff| 0.577  mean signed +0.040
+  30s Indian  n  19  mean |diff| 0.903  mean signed +0.063
+  30s Others  n   8  mean |diff| 0.610  mean signed +0.263
+  30s White   n  20  mean |diff| 0.707  mean signed +0.003
+  40s Black   n  20  mean |diff| 0.590  mean signed -0.011
+  40s Indian  n  20  mean |diff| 0.798  mean signed +0.070
+  40s White   n  20  mean |diff| 0.509  mean signed -0.011
+  50s Black   n  11  mean |diff| 0.874  mean signed -0.066
+  50s Indian  n  20  mean |diff| 1.472  mean signed +0.167
+  50s White   n  20  mean |diff| 0.483  mean signed -0.232
+  60s White   n  19  mean |diff| 1.061  mean signed +0.824
+  70s White   n  19  mean |diff| 0.835  mean signed +0.101
+  80s White   n  17  mean |diff| 0.817  mean signed +0.541
+wrote /Users/m2nwo079/Desktop/browser-face-aging/eval/results/alignment/alignment_check_6-3_seed1.csv
+```
+
+칸 범위의 한계:
+- val 분할에는 33칸이 있지만 판정 표본에는 19칸만 들어갔다. 비어 있는 14칸: 40대 Asian, 40대 Others, 50대 Asian, 50대 Others, 60대 Asian, 60대 Black, 60대 Indian, 60대 Others, 70대 Asian, 70대 Black, 70대 Indian, 80대 Asian, 80대 Black, 80대 Indian.
+- 원인: 이 14칸의 val 이미지는 모두 20장 이하라 시드 0 표본에 전부 들어갔다. 시드 0 파일을 빼기로 했으므로(6-3-7) val에서 이 칸에 남는 이미지가 없다. 결정 당시 이 결과를 확인하지 않았다.
+- 따라서 6-5-5에서 기대한 "고령 비백인 칸의 첫 확인"은 이루어지지 않았다. 이 칸들은 train 개발(6-3-8)에서도, val 시드 1 판정에서도 S3로 측정되지 않았다. 이 칸들에서 S3가 측정된 적은 없다. 시드 0 표본에서 측정한 것은 S0(두 눈) 파이프라인이다.
+- 보고용 칸별 값에서 6-3-1 한계를 넘은 값(판정 기준 아님): 40대 Black의 이동 p95 6.275px(한계 5.0), 크기 p95 6.315%(한계 5.0), 80대 White의 크기 p95 7.000%(한계 5.0), 20대 White의 회전 p95 3.145°(한계 3.0). 모든 칸의 중앙값은 한계 안이다. 칸당 20장 이하라 p95는 상위 한두 장으로 정해진다.
+- 인종별 MiVOLO 나이 차이는 모두 1.0년 아래다(Indian 0.968년이 가장 크다). train 시드 12에서 1.059년이던 Black은 0.626년이다. 칸별로는 50대 Indian 1.472년, 60대 White 1.061년이 1.0년을 넘었다.
+
+#### 6-6-4. 비어 있던 14칸의 S3 보충 측정 (2026-12-03, 기획 담당자 결정, 측정 전 기록)
+
+- 목적: 6-6-3에서 비어 있던 고령 비백인 14칸을 S3로 잰다. 6-3 판정(6-6-3, 통과)은 바꾸지 않는다.
+- 상태: **보고만 한다. 판정이 아니다.**
+- 표본: 그 14칸에 속한 val 시드 0 표본 파일 전부. 이 칸들은 val 이미지가 모두 시드 0 표본에 들어 있으므로 곧 그 칸의 val 이미지 전부다. 칸별 장수: 40대 Asian 16, 40대 Others 12, 50대 Asian 12, 50대 Others 6, 60대 Asian 10, 60대 Black 20, 60대 Indian 16, 60대 Others 1, 70대 Asian 8, 70대 Black 9, 70대 Indian 5, 80대 Asian 7, 80대 Black 4, 80대 Indian 2(합계 128).
+- 주의:
+  - 시드 0은 두 눈 맞춤(S0)의 실패 원인을 찾는 데 쓰였다(6-3-6).
+  - 그러나 S3의 점, 가중치, 템플릿은 train에서만 정했다(6-3-7, 6-3-8). 따라서 오염은 제한적이다.
+  - train 이미지는 쓸 수 없다. 템플릿(시드 10)이 이 칸들의 train 이미지를 모두 썼기 때문이다.
+  - test 분할은 최종 모델 보고용으로 남겨 둔다.
+- 규칙(측정 전 고정): 어떤 칸의 이동, 회전, 크기 중앙값 중 하나라도 6-3-1의 중앙값 한계(2.0px, 1.0°, 2.0%)를 넘으면, 그 칸을 모든 보고에서 "alignment low confidence"로 표시한다. 평가 모델이 70대와 80대를 낮은 신뢰도로 표시하는 것과 같은 방식이다. 모든 값 옆에 칸별 n을 함께 적는다.
+- 비교: 같은 파일의 이전 두 눈(S0) 결과(6-3-5의 CSV)를 칸별로 나란히 보고한다.
+- 기록 정정: 시드 1 표본에서 시드 0 파일을 빼는 안은 Claude가 6-3-7에서 제안했고, 기획 담당자가 결정했다. 그 결정이 작은 칸에 미치는 영향은 결정 전에 두 쪽 모두 확인하지 않았다. 6-6-3에 "결정 당시 이 결과를 확인하지 않았다"고만 적은 것을 이렇게 바로잡는다.
+- 스크립트: `eval/alignment_supplement.py`. 측정은 `eval/alignment_check.py`의 `measure()`를 그대로 쓴다. 이 함수는 판정 스크립트의 측정 반복문을 동작 변경 없이 함수로 옮긴 것이다. 실행 전에 커밋한다.
+- 측정 전 확인(측정값을 보지 않음):
+  - 표본 선택만 실행했다. 시드 1 표본에 없는 칸이 위 14칸과 정확히 같고, 시드 0 표본이 그 칸의 val 이미지를 모두 담고 있다(128장, 칸별 장수도 위와 같다).
+  - 함수로 옮긴 뒤 `alignment_check.py --train-seed12`를 다시 실행했다. 이미지별 CSV가 옮기기 전과 바이트 단위로 같았다.
+
+#### 6-6-5. 14칸 S3 보충 측정 결과 (2026-12-03, 보고만, 판정 아님)
+
+- 6-3 판정(6-6-3, 통과)은 바뀌지 않는다. 규칙은 6-6-4에 측정 전 고정한 그대로 적용했다.
+- 실행: `.venv/bin/python eval/alignment_supplement.py`, 커밋 `ad42372`, 작업 트리 변경 없음. 스크립트 SHA-256 `f95b37d97958f01bdfea836c50d4a10078f4e737c5da1caa5f035a714f4a8ee9`(`alignment_check.py`는 `de41b04d94ae35431b91873405531ec4a74de6fc8b9bdf159b7c999aedb77180`). 오류 없이 한 번에 끝났다.
+- 결과는 macOS 브라우저 CPU 경로를 나타낸다(6-5-6). 이미지별 값: `eval/results/alignment/alignment_supplement_14cells.csv`(커밋하지 않음).
+
+출력 그대로(MediaPipe·torch 경고 줄 제외):
+
+```
+6-6-4 supplementary measurement (reporting only, not a judgement): S3 on the 14 cells empty in val seed 1
+sample: val seed 0 files in those cells: 128 drawn, 126 measured with S3
+  per cell (measured / drawn): 40s Asian: 16/16, 40s Others: 12/12, 50s Asian: 12/12, 50s Others: 6/6, 60s Asian: 10/10, 60s Black: 20/20, 60s Indian: 16/16, 60s Others: 1/1, 70s Asian: 8/8, 70s Black: 7/9, 70s Indian: 5/5, 80s Asian: 7/7, 80s Black: 4/4, 80s Indian: 2/2
+  excluded (no face (our pipeline)): 2  70s Black: 2
+  median limits for the low-confidence rule: translation 2.0 px, rotation 1.0 deg, scale 2.0 %
+  values: median / p95; S0 = earlier two-eye pipeline on the same files (6-3-5 CSV), n given separately
+
+Per cell:
+  40s Asian   S3 n  16  translation px 0.912 / 3.185  |rotation| deg 0.409 / 1.319  |scale| % 0.926 / 4.102  age |diff| 1.140 signed +0.454
+              S0 n  16  translation px 3.125 / 6.815  |rotation| deg 1.142 / 2.106  |scale| % 2.985 / 7.461  age |diff| 0.979 signed -0.046
+  40s Others  S3 n  12  translation px 0.770 / 1.389  |rotation| deg 0.566 / 1.107  |scale| % 0.667 / 1.293  age |diff| 0.347 signed +0.088
+              S0 n  12  translation px 2.442 / 6.657  |rotation| deg 0.654 / 1.703  |scale| % 2.202 / 6.251  age |diff| 0.564 signed +0.437
+  50s Asian   S3 n  12  translation px 1.008 / 2.646  |rotation| deg 0.393 / 1.292  |scale| % 0.959 / 2.318  age |diff| 0.684 signed -0.378
+              S0 n  12  translation px 3.183 / 5.956  |rotation| deg 0.822 / 2.070  |scale| % 3.717 / 6.412  age |diff| 0.955 signed -0.029
+  50s Others  S3 n   6  translation px 0.905 / 1.619  |rotation| deg 0.274 / 0.995  |scale| % 1.034 / 1.496  age |diff| 0.703 signed +0.616
+              S0 n   6  translation px 5.778 / 8.723  |rotation| deg 0.605 / 2.146  |scale| % 6.722 / 14.509  age |diff| 0.891 signed +0.546
+  60s Asian   S3 n  10  translation px 1.048 / 2.409  |rotation| deg 0.345 / 1.180  |scale| % 1.133 / 2.274  age |diff| 1.324 signed +0.738
+              S0 n  10  translation px 5.169 / 8.079  |rotation| deg 0.874 / 2.630  |scale| % 5.743 / 13.177  age |diff| 2.035 signed +1.133
+  60s Black   S3 n  20  translation px 1.138 / 4.166  |rotation| deg 0.961 / 3.280  |scale| % 1.736 / 6.320  age |diff| 0.821 signed -0.139
+              S0 n  20  translation px 4.981 / 13.223  |rotation| deg 1.351 / 4.755  |scale| % 4.167 / 12.994  age |diff| 1.291 signed +0.622
+  60s Indian  S3 n  16  translation px 1.587 / 3.312  |rotation| deg 0.972 / 1.409  |scale| % 1.915 / 3.950  age |diff| 0.885 signed -0.208
+              S0 n  16  translation px 2.401 / 10.045  |rotation| deg 1.336 / 3.289  |scale| % 2.428 / 14.501  age |diff| 1.764 signed -0.041
+  60s Others  S3 n   1  translation px 0.924 / 0.924  |rotation| deg 1.538 / 1.538  |scale| % 0.140 / 0.140  age |diff| 0.376 signed +0.376  ALIGNMENT LOW CONFIDENCE
+              S0 n   1  translation px 7.648 / 7.648  |rotation| deg 1.673 / 1.673  |scale| % 12.601 / 12.601  age |diff| 0.635 signed +0.635
+  70s Asian   S3 n   8  translation px 1.251 / 3.727  |rotation| deg 0.871 / 4.231  |scale| % 0.689 / 3.948  age |diff| 1.014 signed +0.136
+              S0 n   8  translation px 5.273 / 16.675  |rotation| deg 1.100 / 7.754  |scale| % 4.167 / 26.428  age |diff| 1.068 signed +0.571
+  70s Black   S3 n   7  translation px 1.000 / 1.839  |rotation| deg 0.825 / 1.410  |scale| % 2.081 / 5.764  age |diff| 0.552 signed -0.275  ALIGNMENT LOW CONFIDENCE
+              S0 n   7  translation px 2.372 / 8.302  |rotation| deg 2.193 / 4.284  |scale| % 2.049 / 6.449  age |diff| 1.062 signed -0.318
+  70s Indian  S3 n   5  translation px 1.164 / 3.507  |rotation| deg 0.883 / 1.265  |scale| % 1.064 / 4.156  age |diff| 0.474 signed -0.405
+              S0 n   5  translation px 1.336 / 6.090  |rotation| deg 0.846 / 1.869  |scale| % 1.846 / 2.693  age |diff| 0.891 signed -0.280
+  80s Asian   S3 n   7  translation px 0.864 / 2.731  |rotation| deg 0.897 / 8.412  |scale| % 2.105 / 4.852  age |diff| 1.375 signed +1.018  ALIGNMENT LOW CONFIDENCE
+              S0 n   7  translation px 4.360 / 8.796  |rotation| deg 1.701 / 9.117  |scale| % 2.925 / 8.194  age |diff| 1.255 signed +0.870
+  80s Black   S3 n   4  translation px 2.307 / 4.407  |rotation| deg 0.966 / 1.893  |scale| % 3.982 / 8.041  age |diff| 1.081 signed +1.081  ALIGNMENT LOW CONFIDENCE
+              S0 n   4  translation px 3.597 / 10.213  |rotation| deg 1.172 / 4.855  |scale| % 3.229 / 5.236  age |diff| 1.922 signed +1.922
+  80s Indian  S3 n   2  translation px 1.135 / 1.342  |rotation| deg 0.425 / 0.453  |scale| % 0.790 / 1.317  age |diff| 2.479 signed -0.107
+              S0 n   2  translation px 2.118 / 2.910  |rotation| deg 0.638 / 1.068  |scale| % 2.578 / 3.352  age |diff| 0.793 signed -0.793
+
+All 14 cells together:
+  S3 n 126  translation px 1.049 / 3.818  |rotation| deg 0.658 / 2.013  |scale| % 1.129 / 4.804  age |diff| 0.891 signed +0.139
+  S0 n 126  translation px 3.375 / 10.399  |rotation| deg 1.079 / 3.910  |scale| % 2.991 / 13.420  age |diff| 1.212 signed +0.352
+
+alignment low confidence cells: 60s Others (n 1), 70s Black (n 7), 80s Asian (n 7), 80s Black (n 4)
+wrote /Users/m2nwo079/Desktop/browser-face-aging/eval/results/alignment/alignment_supplement_14cells.csv
+```
+
+**alignment low confidence 칸** (6-6-4 규칙: 이동, 회전, 크기 중앙값 중 하나라도 한계 2.0px, 1.0°, 2.0% 초과. 앞으로 모든 보고에서 이 표시를 붙인다):
+
+| 칸 | n | 넘은 항목 (중앙값) |
+|---|---|---|
+| 60대 Others | 1 | 회전 1.538° |
+| 70대 Black | 7 | 크기 2.081% |
+| 80대 Asian | 7 | 크기 2.105% |
+| 80대 Black | 4 | 이동 2.307px, 크기 3.982% |
+
+- 네 칸 모두 n이 7 이하다. 60대 Others는 한 장이라 중앙값이 그 한 장의 값이다.
+- 14칸 합계(n 126): S3 이동 1.049px, 회전 0.658°, 크기 1.129%(중앙값)로 6-3-1 중앙값 한계 안이다. 같은 파일의 S0은 3.375px, 1.079°, 2.991%였다. 합계 p95는 S3 3.818px, 2.013°, 4.804%다.
+- MiVOLO 나이 차이(보고만): 14칸 합계 절댓값 평균 0.891년(S0 1.212년). 칸별로는 40대 Asian 1.140(n 16), 60대 Asian 1.324(n 10), 70대 Asian 1.014(n 8), 80대 Asian 1.375(n 7), 80대 Black 1.081(n 4), 80대 Indian 2.479(n 2)가 1.0년을 넘었다. 50대 이상 Asian 네 칸 중 50대를 뺀 세 칸이 1.0년을 넘는다.
+- 칸별로 S3는 S0보다 대부분 잔여가 작다. 예외도 있다.
+  - 잔여: 70대 Black의 크기 중앙값은 S3 2.081%, S0 2.049%다. 80대 Black의 크기 중앙값도 S3 3.982%, S0 3.229%다.
+  - 나이 차이: 80대 Indian(n 2)은 S3 2.479년, S0 0.793년이다. 40대 Asian은 S3 1.140년, S0 0.979년이다.
+- 한계: 이 칸들은 시드 0 표본 전체이며, 시드 0은 S0 실패 원인 분석에 쓰였다(6-6-4 주의 사항). 칸당 n이 작아 p95와 칸별 값의 흔들림이 크다.
