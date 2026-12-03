@@ -24,6 +24,8 @@
     136.31,
     60.53
   ],
-  "template_source": "mean MediaPipe eye centers on 991 aligned UTKFace chips (eval/landmark_stats.py, seed 0, n 1000)",
+  "multipoint_template_file": "eval/parity/align_template.json",
+  "multipoint_template_sha256": "475c45020c496546bd26bb4ced7abb063a0bd4526d13dc26b59e41a5dacc47be",
+  "template_source":"mean MediaPipe eye centers on 991 aligned UTKFace chips (eval/landmark_stats.py, seed 0, n 1000)",
   "interpolation": "bilinear, pixel centers at i + 0.5, outside the source is black, round with floor(x + 0.5)"
 }
