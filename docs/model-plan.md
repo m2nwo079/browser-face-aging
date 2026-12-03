@@ -1618,3 +1618,107 @@ wrote /Users/m2nwo079/Desktop/browser-face-aging/eval/results/duplicates/pixel_c
 - 판별이 필요한 0.7~0.8 구간의 same photo 3쌍은 NCC가 0.816, −0.057, 0.694다. 셋 모두 same person 분포 안에 있다. 이 표본에서는 이 지표가 바로 그 구간의 same photo를 잡지 못했다.
 - 같은 사진인데 NCC가 낮은 쌍은 두 정렬본의 기하(크롭, 위치)가 다를 가능성이 있다(확인 안 함). 이미지끼리 정합(6-3-1의 정합처럼)을 한 뒤 비교하면 나아질 수 있으나, 시험하지 않았다.
 - NCC 0.95 이상인 same person 2쌍(0.999, 0.992)과 same photo 중 가장 낮은 쌍(−0.057)의 파일 이름은 `eval/results/duplicates/pixel_check.csv`에 있다. 라벨을 다시 볼지는 기획 담당자가 정한다.
+
+결정 (2026-12-03, 기획 담당자):
+- 픽셀 수준 판별은 쓰지 않는다. 정합을 먼저 하는 변형도 시도하지 않는다.
+  - 같은 124쌍 라벨로 방법을 고치면 과적합 위험이 있다.
+  - 지표가 표시한 쌍만 검토하는 방식으로는 놓친 같은 사진을 드러낼 수 없다.
+- 0.8~0.9 구간은 전부 라벨되었으므로, 이 구간의 same photo는 구간 규칙 없이 기획 담당자의 라벨을 그대로 쓴다.
+- NCC 값이 의외였던 세 쌍(same person 0.999, 0.992 두 쌍과 same photo −0.057 한 쌍)은 라벨을 그대로 둔다. 지표와 어긋나는 라벨만 다시 보면 라벨이 지표 쪽으로 쏠린다.
+- 일반 규칙(2026-12-03 추가): 기획 담당자가 same photo로 라벨한 train-val, train-test 쌍은 구간과 관계없이 val·test 쪽 이미지를 제외한다. 따라서 0.7~0.8 표본에서 same photo로 라벨된 2쌍도 제외 목록에 넣는다.
+
+### 7-9. 0.7~0.8 구간에서 남은 검토 대상 (2026-12-03, 기획 담당자 기준으로 집계, 결정 전)
+
+기준 (기획 담당자):
+- train-val, train-test 쌍만 남긴다. val-test 쌍은 둘 다 평가 데이터이므로 누수가 아니다.
+- val·test 이미지가 이미 제외 목록에 오른 쌍은 뺀다. 제외 목록의 근거는 세 가지다: 픽셀 완전 일치, 코사인 0.9 이상, 0.8~0.9 구간에서 기획 담당자가 same photo로 라벨한 쌍(train 짝이 있는 경우).
+
+출력 그대로 (`.venv/bin/python eval/duplicate_followup.py --remaining-07-08`):
+
+```
+val/test images on the exclusion list so far (train partner judged same photo):
+  val: 130  pixel-identical 45, 0.8-0.9 labeled same photo 16, cosine >= 0.9 69
+  test: 128  pixel-identical 50, cosine >= 0.9 61, 0.8-0.9 labeled same photo 17
+
+0.7-0.8 cross-split pairs: 743; train-val or train-test: 689; after dropping pairs whose val/test image is already excluded: 603
+  remaining per split pair: train-val 329, train-test 274
+  of these, already labeled in the band sample: 26  different person 10, same person 14, same photo 2
+  still unlabeled: 577
+  distinct val/test images in the remaining pairs: 286
+```
+
+- 지금까지 제외 목록에 오를 val 이미지는 130장, test 이미지는 128장이다. 한 이미지에 근거가 여럿이면 처음 해당한 근거 하나만 센다.
+- 0.7~0.8 구간의 남은 쌍은 603개다(train-val 329, train-test 274). 이 중 26개는 구간 표본에서 이미 라벨되었다(same photo 2, same person 14, different person 10). 아직 라벨되지 않은 쌍은 577개이고, 관련된 val·test 이미지는 286장이다.
+- 0.7~0.8 표본에서 same photo로 라벨된 2쌍은 위 기준의 제외 근거에 들어 있지 않아 아직 제외 목록에 반영하지 않았다. 반영할지는 기획 담당자가 정한다.
+
+### 7-10. 주 평가 집합과 엄격 진단 부분집합 (2026-12-03, 기획 담당자 결정, 목록은 아직 만들지 않음)
+
+결정:
+- 0.7~0.8 구간의 남은 577쌍은 라벨하지 않는다.
+- 주 평가 집합: val·test에서 확인된 train 중복만 뺀다. 확인된 중복은 train 짝과의 쌍이 다음 중 하나인 경우다.
+  - 픽셀 완전 일치
+  - 코사인 0.9 이상
+  - 어느 구간이든 기획 담당자의 same photo 라벨
+- 엄격 진단 부분집합: 주 평가 집합에서 아래 이미지를 더 뺀다. same person 진단(7-4)도 여기에 합쳐 보고를 하나로 줄인다.
+  - 0.7~0.8 구간에서 라벨되지 않은 train 짝이 있는 이미지
+  - train 짝이 same person으로 라벨된 이미지(어느 구간이든)
+- 생성기 결과는 주 평가 집합과 엄격 부분집합 둘 다에서 보고한다. 둘의 차이로 남은 누수의 영향을 잰다.
+- 한계: 주 평가 집합에는 0.7~0.8 구간의 same photo 쌍이 남아 있을 수 있다. 앞선 추정은 743쌍 중 약 74쌍이다(표본 3/30, 95% 구간 약 16~197쌍, 7-6-1). 또 0.5~0.7 구간은 표본에서 same person이 20%였다. 이 구간의 같은 사람 짝은 엄격 부분집합에서도 다 빠지지 않는다.
+
+칸별 장수 (`.venv/bin/python eval/duplicate_followup.py --subset-counts`, 목록 파일은 쓰지 않음):
+
+```
+main = split minus confirmed duplicates of train (pixel-identical, cosine >= 0.9, same-photo labels)
+strict = main minus images with an unlabeled 0.7-0.8 train match or a same-person-labeled train match
+decade race       val split    val main  val strict    val lost  test split   test main test strict   test lost
+20s    White            199         186         175          11         199         190         176          14
+20s    Black            186         167         153          14         186         170         160          10
+20s    Asian            133         125         120           5         133         124         122           2
+20s    Indian           150         142         135           7         150         134         123          11
+20s    Others            67          60          56           4          67          61          53           8
+30s    White            175         163         150          13         175         168         161           7
+30s    Black            126         120          99          21         126         117         102          15
+30s    Asian             53          52          44           8          53          50          46           4
+30s    Indian            72          67          62           5          72          68          65           3
+30s    Others            28          26          24           2          28          25          24           1
+40s    White            112         111         102           9         112         107          98           9
+40s    Black             42          36          29           7          42          37          32           5
+40s    Asian             16          16          15           1          16          16          15           1
+40s    Indian            43          40          39           1          43          41          36           5
+40s    Others            12          12          10           2          12          11          10           1
+50s    White            137         129         114          15         137         128         114          14
+50s    Black             31          26          25           1          31          29          26           3
+50s    Asian             12          11          10           1          12          11           9           2
+50s    Indian            45          42          38           4          45          43          41           2
+50s    Others             6           5           4           1           6           5           5           0
+60s    White             85          77          64          13          85          77          63          14
+60s    Black             20          18          17           1          20          19          17           2
+60s    Asian             10           9           8           1          10          10          10           0
+60s    Indian            16          16          14           2          16          16          16           0
+60s    Others             1           1           1           0           1           1           1           0
+70s    White             48          42          38           4          48          43          42           1
+70s    Black              9           7           7           0           9           7           6           1
+70s    Asian              8           7           7           0           8           8           6           2
+70s    Indian             5           5           3           2           5           5           5           0
+70s    Others             0           0           0           0           0           0           0           0
+80s    White             37          35          31           4          37          36          32           4
+80s    Black              4           4           4           0           4           3           3           0
+80s    Asian              7           7           6           1           7           6           6           0
+80s    Indian             2           2           2           0           2           2           2           0
+80s    Others             0           0           0           0           0           0           0           0
+all                    1897        1766        1606         160        1897        1768        1627         141
+
+per race (val + test)
+  White    split  1586  main  1492  strict  1360  lost  132
+  Black    split   836  main   760  strict   680  lost   80
+  Asian    split   478  main   452  strict   424  lost   28  (main audience)
+  Indian   split   666  main   623  strict   581  lost   42
+  Others   split   228  main   207  strict   188  lost   19
+
+images removed only in strict: 301 (val 160, test 141)
+```
+
+- 주 평가 집합은 val 1,766장(분할 대비 131장 제외), test 1,768장(129장 제외)이다.
+- 엄격 부분집합은 주 평가 집합보다 val 160장, test 141장이 적다. 앞서 센 286장(7-9)보다 많은 것은, train 짝이 same person으로 라벨된 이미지가 더해졌기 때문이다.
+- 엄격 부분집합에서 최소 표본 수(10) 아래로 내려가는 칸: test 50대 Asian(주 11장 → 엄격 9장). 다른 칸은 주 평가 집합에서 이미 10장 미만이거나, 엄격에서도 10장 이상이다.
+- 인종별(val + test) 엄격에서 빠지는 수: White 132, Black 80, Asian 28, Indian 42, Others 19.
