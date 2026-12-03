@@ -506,8 +506,137 @@ DIAGNOSTIC (not judged): pairs whose dlib reproduction is within all three 6-3-0
 - "no face (our pipeline)" 3건과 "registration failed" 1건은 6-3 표본 규칙(얼굴이 검출된 것만 사용)에 따라 판정에서 뺐다. 판정은 이 4건과 관계없이 불합격이다.
 - 진단 부분집합에서도 이동 중앙값이 약 4px로 전체와 거의 같다. 따라서 큰 잔여는 공식 정렬본 쪽 흔들림보다 우리 파이프라인에서 온다고 본다.
 - 부호 있는 값(진단, 판정에 쓰지 않음): 회전 중앙값 +0.389°, 크기 중앙값 +1.004%(양수 57%). 절댓값 중앙값(1.1°, 4.0%)에 비해 치우침은 작아, 한 방향의 고정 오프셋보다는 이미지별 흩어짐이 크다.
-- 추론(확인 안 됨): 공식 정렬본은 dlib 68점 전체를 템플릿에 맞추고, 우리 파이프라인은 MediaPipe 두 눈 중심만 맞춘다. 이동 중앙값(약 4px)이 6-3에서 적은 공식 정렬본 안의 눈 위치 흩어짐(3~4px)과 같은 크기인 것과 맞는 양상이다.
-- 다음(6-3-4): 기준값은 바꾸지 않는다. 파이프라인(템플릿, 맞추는 점, padding)을 고친 뒤 시드 1의 새 표본으로 다시 판정하거나, 선택지 B로 넘어간다. 어느 쪽으로 갈지는 기획 담당자가 정한다.
+- 추론: 공식 정렬본은 dlib 68점 중 33점을 템플릿에 맞추고, 우리 파이프라인은 MediaPipe 두 눈 중심만 맞춘다. 이 추론은 6-3-6에서 검증했다(처음 기록에서 "68점 전체"라고 쓴 것을 바로잡음).
+- 다음(6-3-4): 기준값은 바꾸지 않는다. 기획 담당자의 결정(2026-12-03)에 따라 파이프라인을 고친 뒤 시드 1의 새 표본으로 다시 판정한다. 선택지 B로는 아직 넘어가지 않는다.
+
+#### 6-3-6. 원인 검증 (2026-12-03, 진단, 판정 아님)
+
+- 가설: dlib은 33점을 최소제곱으로 맞추므로, 공식 정렬본의 눈은 템플릿 주위로 흩어진다(약 3~4px, 눈 사이 거리 표준편차 약 7%). 우리 파이프라인은 두 눈을 평균 위치에 정확히 고정한다. 그렇다면 우리 잔여는 공식 정렬본 자신의 눈이 템플릿에서 벗어난 만큼이어야 한다.
+- 방법: 6-3-5의 504쌍(val 시드 0, 이미 판정에 쓴 표본)에서 공식 정렬본에 MediaPipe를 돌려 눈 중심 E를 구한다. 템플릿 눈 T로 보내는 유사 변환 E → T를 6-3-1과 같은 방식으로 분해해 "예측 잔여"를 만들고, CSV의 실제 잔여와 비교한다. 새 판정을 하지 않았고, 이 결과로 정한 설정값도 없다. 재현: `.venv/bin/python eval/alignment_cause_check.py`(6-3-5의 CSV `eval/results/alignment/alignment_check_6-3.csv`가 있어야 한다).
+
+```
+pairs 504, official chip without MediaPipe face 5, used 499
+official-chip eye deviation from template (mean of both eyes, px): median 3.199  p95 8.364
+
+predicted (from official eye deviation) vs measured residual
+  rotation_deg (signed)  pearson 0.871  spearman 0.892  slope 0.917  |measured| median 1.096  |measured - predicted| median 0.311
+  scale_pct (signed)     pearson 0.939  spearman 0.961  slope 0.898  |measured| median 4.005  |measured - predicted| median 0.969
+  translation_px (mag.)  pearson 0.946  spearman 0.946  |measured| median 4.062  predicted median 4.044
+  translation vs eye dev pearson 0.861  spearman 0.890
+
+if the eye-deviation part were removed (diagnostic, rotation and scale only):
+  rotation_deg median 0.311  p95 1.824
+  scale_pct    median 0.969  p95 3.694
+```
+
+- 결론: 가설과 맞는다. 공식 정렬본의 눈 편차로 예측한 잔여가 실제 잔여와 강하게 상관한다(회전 0.87, 크기 0.94, 이동 크기 0.95). 기울기도 약 0.9다. 예측분을 빼면 회전과 크기의 중앙값이 6-3-1 한계(1°, 2%) 안으로 들어온다. 큰 잔여의 대부분은 맞추는 점의 선택(두 눈 대 33점)에서 온다.
+- 한계: 공식 정렬본의 눈 위치도 MediaPipe로 쟀으므로 MediaPipe의 측정 흔들림이 양쪽에 들어 있다. 이동은 CSV에 크기만 있어 부호로 비교하지 못했다. 예측분을 뺀 값은 판정이 아니며, 새 파이프라인의 성능을 뜻하지 않는다.
+
+#### 6-3-7. 제안: 다점 정렬 (2026-12-03, 제안, 승인 전 구현하지 않음)
+
+dlib의 점 선택 (원 소스 `dlib/image_transforms/interpolation.h`의 `get_face_chip_details`, 2026-12-03 확인):
+- 68점 중 17번부터 쓰고, 눈썹(17~26)과 아랫입술(55~59, 65~67)을 뺀다. 턱선(0~16)도 쓰지 않는다. 남는 점은 33개(27~54, 60~64)로, 코, 두 눈, 바깥 입술 윗부분과 입꼬리, 안쪽 입술 윗부분이다.
+- 이 점들을 평균 얼굴 모양(padding 반영)에 `find_similarity_transform`으로 맞춘다. 이 함수가 최소제곱(동일 가중)으로 푸는지는 이 파일에서 확인하지 못했다(미확인).
+- 눈썹과 아랫입술을 뺀 이유는 소스에 적혀 있지 않다. 표정(눈썹 올림, 입 벌림)의 영향을 줄이기 위한 것으로 추정한다.
+
+템플릿:
+- train 분할의 공식 정렬본에 MediaPipe(CPU, 고정 버전과 모델)를 돌려 478점 각각의 평균 위치(x, y)를 정렬본 좌표(200px)로 구한다. 정렬본은 이미 공식 좌표계에 있으므로 단순 평균이 곧 그 좌표계의 템플릿이다.
+- 표본: train, 시드 10, 연령대 × 인종 칸마다 최대 100장. 얼굴이 검출되지 않은 정렬본은 빼고 수를 보고한다.
+- 결과는 `eval/parity/align_template.json`(생성 파일, 478점 좌표와 만든 표본 정보)에 두고, `align_config.json`에 그 파일의 SHA-256을 고정한다. Python과 브라우저가 같은 파일을 읽는다.
+
+맞춤:
+- 새 사진의 MediaPipe 랜드마크 중 아래 부분집합을 템플릿의 같은 점에 최소제곱 유사 변환(회전, 균일 크기, 이동, 반사 없음)으로 맞춘다. S0~S2는 동일 가중, S3는 아래 가중치를 쓴다. 닫힌 해(Umeyama 방식)라 Python과 JavaScript에서 같은 식으로 구현할 수 있다. 보간과 크롭(`warp`)은 지금 그대로 쓴다.
+- 맞춤 방향(측정 전 고정, 2026-12-03): dlib과 같이 템플릿 → 사진 방향으로 맞춘 뒤(사진 좌표에서 오차 최소화, dlib 소스의 `find_similarity_transform(chip_points, img_points)`) 역변환해 크롭한다. 반대 방향(사진 → 템플릿)으로 맞추면 잡음이 있는 쪽이 원점이 되어 크기가 작게 추정되는 쏠림(회귀 희석)이 생길 수 있다. 두 점만 쓰는 S0은 정확히 맞으므로 방향과 관계없다.
+- 부분집합 후보 (MediaPipe `FaceLandmarksConnections` 그룹 기준, 측정 전 고정):
+
+| 후보 | 점 | 점 수 | 이유 |
+|---|---|---|---|
+| S0 (현재) | 두 눈 중심(33·133, 362·263 평균) | 2 | 비교용 기준선 |
+| S1 (dlib 대응) | 두 눈 윤곽(LEFT_EYE, RIGHT_EYE) + 코(NOSE) + 윗입술(바깥 61,185,40,39,37,0,267,269,270,409,291, 안쪽 78,191,80,81,82,13,312,311,310,415,308) | 32 + 24 + 22 = 78 | dlib 33점과 같은 부위. 눈썹, 아랫입술, 얼굴 윤곽을 뺀다 |
+| S2 | 두 눈 윤곽 + 코 | 56 | 입은 표정에 가장 민감하므로 뺐을 때를 비교 |
+| S3 (가중 dlib 대응, 2026-12-03 추가) | S1과 같은 78점, 부위별 가중 | 78 | 부위마다 가중치 합이 dlib 33점 중 그 부위의 점 수와 같도록 한다. 동일 가중이면 점이 많은 부위가 지배한다 |
+
+  - S3 가중치: dlib 33점의 부위별 점 수는 두 눈 12(36~47), 코 9(27~35), 윗입술 12(바깥 48~54의 7, 안쪽 60~64의 5)다. 점마다 가중치 = dlib 부위 점 수 / MediaPipe 부위 점 수이므로 두 눈 12/32 = 0.375, 코 9/24 = 0.375, 윗입술 12/22 ≈ 0.545다. 따라서 S1과의 차이는 사실상 윗입술 비중(S1 22/78 ≈ 28%, S3 12/33 ≈ 36%)이다.
+  - S3는 개발 표본을 하나도 측정하기 전에 추가했다(기획 담당자 결정).
+
+  - 윗입술·아랫입술 분할은 MediaPipe 입술 연결의 위·아래 경로를 따른 것이다. 두 집합을 합치면 LIPS 40점과 같고 겹치는 점은 없다(확인함).
+  - 홍채(468~477)는 dlib에 대응 부위가 없어 넣지 않는다.
+
+개발 규칙:
+- 템플릿 제작과 모든 선택(부분집합 등)은 train 분할에서만 한다. train 원본과 train 정렬본을 쓴다.
+- val의 시드 0~5 표본은 개발에 쓰지 않는다. val 시드 1은 마지막 6-3 판정에만 쓴다.
+- 개발 표본: train, 시드 11, 칸마다 최대 20장(템플릿 표본 시드 10과 겹치지 않게). 6-3과 같은 측정(6-3-1 기하, 6-3-2 SSIM, 6-3-3 MiVOLO)을 후보마다 한다.
+- 선택 규칙(측정 전 고정): 개발 표본에서 6-3-1의 세 항목을 모두 통과한 후보 중, 이동·회전·크기 중앙값을 각 한계로 나눠 더한 값이 가장 작은 것을 고른다. 통과한 후보가 없으면 고르지 않고 기획 담당자에게 보고한다.
+- train 확인: 고른 후보를 train 시드 12의 새 표본(시드 10, 11과 겹치지 않게)에서 같은 측정으로 다시 확인한다. 통과해야 다음 단계로 간다. 통과의 뜻(측정 전 고정, 2026-12-03): 6-3 판정과 같이 6-3-1, 6-3-2, 6-3-3을 모두 통과하는 것. 6-3-2의 S_ref는 같은 train 이미지의 dlib 재현으로 구하고, 대응 제외는 6-3-0-3의 분리 규칙만 쓴다.
+- 표본 크기(승인, 2026-12-03): 템플릿 칸당 100장, 개발과 확인 칸당 20장. 칸이 그보다 작으면 전부 쓰고 실제 장수를 기록한다.
+- 최종 판정: val 시드 1, 6-3의 표본 규칙과 기준을 그대로 쓴다. 판정 전에 스크립트, 템플릿 파일, 설정을 커밋한다.
+- 시드 1 표본 (결정, 2026-12-03, 기획 담당자): 시드 0 표본 파일을 뺀다. 시드 0 결과로 원인을 찾고 파이프라인을 바꿨기 때문이다. 시드 4 표본 파일은 빼지 않는다. 최종 판정 표본의 칸별 장수를 보고한다.
+
+승인 뒤 할 일 (6-3-7 승인과 train 확인 통과 후):
+- `eval/align.py`가 `align_config.json`의 `delegate`를 읽게 한다.
+- 브라우저 일치 페이지(`eval/parity/`)에 같은 맞춤을 구현하고, 파이프라인이 바뀌었으므로 6-5를 다시 실행한다.
+- 이제부터 판정 실행 전에는 스크립트를 먼저 커밋한다.
+
+#### 6-3-8. train 개발 결과 (2026-12-03, train 분할만 사용)
+
+결과: **S3 선택, train 시드 12 확인 통과.** 이 단계는 판정이 아니다. 최종 판정은 val 시드 1에서 한다. 모든 수치는 Python MediaPipe CPU 경로다.
+
+실행(스크립트 `eval/align_dev.py`, 맞춤 함수 `eval/align.py`의 `similarity_from_points`):
+- `.venv/bin/python eval/align_dev.py --template`
+- `.venv/bin/python eval/align_dev.py --select`
+- `.venv/bin/python eval/align_dev.py --confirm S3`
+
+이미지별 값은 `eval/results/alignment/align_dev_select_seed11.csv`와 `align_dev_confirm_seed12_S3.csv`에 있다(커밋하지 않음).
+
+템플릿 (train 시드 10, 칸당 최대 100장):
+- 2,800장을 뽑아 2,763장을 썼다. 37장은 정렬본에서 MediaPipe 얼굴이 검출되지 않았다.
+- 100장보다 작은 칸은 전부 썼다: 40대 Others 96, 50대 Asian 91, 50대 Others 45, 60대 Asian 75, 60대 Others 10, 70대 Asian 68, 70대 Black 70, 70대 Indian 37, 70대 Others 2, 80대 Asian 52, 80대 Black 33, 80대 Indian 17, 80대 Others 4. 나머지 22칸은 100장이다.
+- 정렬본 사이 점 흩어짐(평균 표준편차 x, y): 눈 3.58, 2.97px, 코 4.65, 3.42px, 윗입술 4.63, 3.62px.
+- 템플릿의 두 눈 중심은 (61.84, 60.50), (135.78, 60.40)으로, 기존 두 눈 템플릿 (61.22, 60.75), (136.31, 60.53)과 0.7px 안에서 같다.
+- 파일 `eval/parity/align_template.json`, SHA-256 `475c45020c496546bd26bb4ced7abb063a0bd4526d13dc26b59e41a5dacc47be`. `align_config.json`의 `multipoint_template_sha256`에 고정했다.
+
+선택 (train 시드 11, 칸당 최대 20장, 시드 10과 겹치지 않음): 440장을 뽑아 435쌍을 판정했다. 5장은 원본에서 우리 파이프라인이 얼굴을 찾지 못했다.
+
+| 후보 | 이동 중앙값 / p95 (px) | 회전 중앙값 / p95 (°) | 크기 중앙값 / p95 (%) | 6-3-1 | SSIM (≥ 50%) | MiVOLO \|차이\| / 부호 | 점수 |
+|---|---|---|---|---|---|---|---|
+| S0 | 4.290 / 10.828 | 1.065 / 4.729 | 3.953 / 11.872 | FAIL | 64/434 FAIL | 1.168 / +0.055 FAIL | 5.187 |
+| S1 | 1.105 / 2.957 | 0.530 / 1.898 | 0.979 / 3.897 | PASS | 359/434 PASS | 0.818 / +0.075 PASS | 1.572 |
+| S2 | 2.138 / 4.776 | 1.015 / 4.134 | 2.416 / 7.017 | FAIL | 157/434 FAIL | 1.041 / +0.011 FAIL | 3.292 |
+| S3 | 1.084 / 2.959 | 0.569 / 1.990 | 0.908 / 3.818 | PASS | 360/434 PASS | 0.814 / +0.038 PASS | 1.564 |
+
+- 고정 규칙에 따라 S3를 골랐다. S1과의 점수 차이(0.008)는 아주 작다. 두 후보는 사실상 같은 수준이며, 규칙이 S3를 가리켰을 뿐이다.
+- 입을 뺀 S2는 기하 기준을 통과하지 못했다. 윗입술 점이 크기와 회전을 잡는 데 기여하는 것으로 보인다(추정).
+
+확인 (train 시드 12, 칸당 최대 20장, 시드 10, 11과 겹치지 않음): 413장을 뽑아 407쌍을 판정했다. 5장은 얼굴 미검출, 1장은 정합 실패로 뺐다.
+
+```
+[S3, train seed 12] n 407
+  6-3-1 translation_px  median 1.127 (<= 2.0)  p95 3.261 (<= 5.0)  PASS
+  6-3-1 rotation_deg    median 0.514 (<= 1.0)  p95 2.140 (<= 3.0)  PASS
+  6-3-1 scale_pct       median 0.903 (<= 2.0)  p95 4.206 (<= 5.0)  PASS
+  6-3-2 SSIM: 347 of 407 images >= S_ref - 0.1388 (need >= 50%), median SSIM(ours) 0.9184 >= median S_ref 0.9848 - 0.1388  PASS
+  6-3-3 MiVOLO age (ours - official): mean |diff| 0.854 (<= 1.0), mean signed +0.076 (|.| <= 0.5)  PASS
+
+by race (reported only):
+  White   n 137  translation median 1.081  |rotation| median 0.512  |scale| median 0.857  age mean |diff| 0.823  signed +0.280
+  Black   n  98  translation median 1.165  |rotation| median 0.570  |scale| median 1.135  age mean |diff| 1.059  signed -0.076
+  Asian   n  45  translation median 0.992  |rotation| median 0.409  |scale| median 0.835  age mean |diff| 0.823  signed +0.082
+  Indian  n  88  translation median 1.227  |rotation| median 0.592  |scale| median 1.060  age mean |diff| 0.751  signed -0.006
+  Others  n  39  translation median 1.000  |rotation| median 0.377  |scale| median 0.642  age mean |diff| 0.720  signed -0.077
+
+CONFIRMATION (S3, train seed 12): PASS (geometry PASS, SSIM PASS, age PASS)
+```
+
+한계:
+- 칸 범위: 시드 10 템플릿 표본이 작은 칸의 train 이미지를 모두 가져갔다. 그래서 시드 11과 12에는 13칸이 비어 있다: 50대 이상 Asian(4칸), 40대 이상 Others(5칸), 70대·80대 Black과 Indian(4칸). 시드 12에서는 40대 Asian(5장)과 60대 Indian(8장)도 작다. 따라서 train 결과는 고령 비백인 얼굴을 거의 다루지 않는다. val 시드 1 판정 표본은 따로 뽑으므로 이 칸들이 들어간다.
+- 인종별 MiVOLO 나이 차이는 Black에서 절댓값 평균 1.059년으로, 전체 기준(1.0년)을 넘는다. 인종별 값은 판정 기준이 아니며 보고만 한다.
+- 시드 11의 S0 결과(이동 중앙값 4.29px)는 val 시드 0의 결과(6-3-5, 4.10px)와 비슷하다.
+
+다음(아직 하지 않음):
+- `align.py`가 `align_config.json`의 `delegate`를 읽게 한다.
+- S3의 점 목록과 가중치를 `align_config.json`에 옮기고, `align.align()`이 S3를 쓰게 한다.
+- 브라우저 일치 페이지에 같은 맞춤을 구현하고 6-5를 다시 실행한다.
+- `alignment_check.py`를 val 시드 1(시드 0 파일 제외)로 바꾸고 칸별 장수를 출력하게 한다. 스크립트를 커밋한 뒤 판정한다.
 
 ### 6-4. 두 선택지 비교와 결정
 
