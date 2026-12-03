@@ -1253,3 +1253,78 @@ wrote /Users/m2nwo079/Desktop/browser-face-aging/eval/results/alignment/alignmen
 
 - 최소 표본 수 규칙: 6-6-4의 low confidence 규칙에는 최소 표본 수가 없어서 n이 1인 칸(60대 Others)까지 표시되었다. 신중한 쪽으로 틀린 것이므로 표시는 그대로 둔다. 앞으로 새로 만드는 칸별 규칙에는 반드시 최소 표본 수를 넣는다.
 - 관찰 항목: 보충 측정(6-6-5)에서 Asian 세 칸(40대 n 16, 60대 n 10, 80대 n 7)의 MiVOLO 나이 차이가 1.0년을 넘었고 대부분 양수였다(+0.454, +0.738, +1.018). n이 작고 원인은 확인하지 않았다. 주 사용자가 한국인이므로, 모든 생성기 평가에서 Asian 칸을 따로 보고한다.
+
+## 7. 데이터 중복 점검 (2026-12-03)
+
+impostor 기준선(4-7-5)에서 코사인 1.000인 쌍이 나왔다. 같은 이미지가 분할(train, val, test)을 넘어 들어 있으면 데이터 누수다. 바꾸기 전에 먼저 조사한다.
+
+### 7-1. 방법과 임계값 (제안, 실행 전 고정)
+
+- 대상: 분할 CSV(`ml/outputs/split/utkface_split.csv`)의 18,943장 전부(train 15,149, val 1,897, test 1,897). 원본 데이터는 읽기만 한다.
+- 완전 중복: 정렬본 파일(200×200)을 디코딩한 RGB 픽셀 배열의 SHA-256이 같은 이미지. 파일 바이트가 아니라 픽셀을 비교하므로, 다시 저장했지만 픽셀이 같은 경우도 잡는다.
+- 유사 중복: ArcFace(buffalo_l, `eval/arcface.py`) 임베딩의 코사인이 **0.5 이상**인 모든 쌍. 칸이나 분할과 관계없이 모든 쌍을 비교한다. 같은 사람이 다른 나이나 레이블로 들어 있어도 잡기 위해서다.
+  - 근거: val 칸 안의 impostor 기준선에서 p99는 모든 칸에서 0.363 이하였다(4-7-5). 0.5는 그보다 충분히 높다. 또 val 칸 안 쌍 약 11만 개 중 0.5 이상은 88쌍(약 0.08%)이라 사람이 볼 수 있는 규모다. 같은 사람인지는 사람이 라벨로 판단하므로, 놓치지 않는 쪽(낮은 임계값)을 택했다. 0.5는 검증된 같은 사람 판정 기준이 아니다.
+  - 예비 규칙: 0.5 이상 쌍이 3,000개를 넘으면 쌍 이미지를 만들지 않는다. 대신 0.5, 0.6, 0.7, 0.8, 0.9 이상의 쌍 수를 보고하고 결정을 받는다.
+- 임베딩 경로: 128px 경로(`ml/data.py` → BGR uint8 → `eval/arcface.py`)에서 검출 해상도를 128 하나만 쓴다.
+  - 기본 경로(128과 640)는 장당 313ms, 128만 쓰면 115ms였다(train 50장). 50장 모두 임베딩이 비트 단위로 같았다.
+  - 실행 중에 고정 표본 200장(시드 0)을 기본 경로로도 돌려, 임베딩이 같은지 다시 확인하고 보고한다.
+  - 하네스와 impostor 기준선은 기본 경로를 그대로 쓴다.
+- 보고: 완전 중복과 유사 중복 각각에 대해 분할 안(train, val, test)과 분할 사이(train-val, train-test, val-test)의 쌍 수를 낸다. 다른 분할에 짝이 있는 val·test 이미지 수도 낸다. 인종별로는 원시 개수만 내며, 칸별 비율 같은 요약은 최소 표본 수(10) 이상일 때만 낸다.
+- 검토용 출력(커밋 제외, `eval/results/duplicates/`): 유사 중복 쌍마다 두 정렬본을 나란히 붙인 이미지를 만든다. 라벨 열이 빈 CSV도 함께 만든다. 라벨 값은 same photo, same person, different person 중 하나이며 기획 담당자가 채운다.
+- impostor 검토(4-7-5의 0.5 이상 쌍): val 칸 안 쌍 중 0.5 이상인 모든 쌍도 같은 형식으로 저장한다. 이번 실행의 임베딩으로 다시 센 칸별 0.5 이상 쌍 수가 4-7-5 결과(합계 88)와 같은지 확인한다.
+
+### 7-2. 정책 제안 (제안, 기획 담당자 결정 전)
+
+- 분할은 그대로 고정한다. MiVOLO 수용 측정(4-6-1)과 정렬 검사(6장)가 현재 val 분할에서 측정되었기 때문이다.
+- 생성기 평가 제외 목록을 만든다. train 이미지와 중복으로 확인된 val·test 이미지는 val과 test 평가에서 뺀다. "확인"은 기획 담당자의 라벨이 same photo 또는 same person인 경우를 말하며, 완전 중복은 라벨과 같은 뜻으로 본다(제안).
+- 이미 끝난 측정은 다시 하지 않는다. 각 측정에 중복이 몇 장 들어 있었는지 기록한다(4-6-1 수용 측정, 6-3·6-6 정렬 판정과 보충 측정, 4-7-5 impostor 기준선).
+- impostor 기준선: 기획 담당자가 same person으로 라벨한 쌍은 기준선에서 빼고, 라벨이 끝난 뒤 다시 계산한다.
+
+### 7-3. 결과 (2026-12-03, 실행 `eval/duplicate_check.py`, 커밋 전 작업 트리)
+
+출력 그대로(경고 줄 제외):
+
+```
+duplicate check over 18943 images: train 15149, val 1897, test 1897
+path check: 200 of 200 sampled embeddings identical to the default detector sizes
+undetected faces: train 5, val 0, test 1
+
+exact duplicates (same decoded pixels): 344 pairs
+  train          223
+  val              5
+  test             3
+  train-val       50
+  train-test      55
+  val-test         8
+  val images with a train partner: 45  (White 22, Black 11, Asian 2, Indian 7, Others 3)
+  test images with a train partner: 50  (White 15, Black 7, Asian 7, Indian 15, Others 6)
+
+near duplicates (ArcFace cosine >= 0.5, exact pairs included): 16051 pairs
+  train         9589
+  val            234
+  test           183
+  train-val     3004
+  train-test    2607
+  val-test       434
+  val images with a train partner: 605  (White 213, Black 155, Asian 105, Indian 91, Others 41)
+  test images with a train partner: 586  (White 210, Black 142, Asian 90, Indian 103, Others 41)
+  pairs at cosine >= 0.5: 16051
+  pairs at cosine >= 0.6: 8519
+  pairs at cosine >= 0.7: 3069
+  pairs at cosine >= 0.8: 1127
+  pairs at cosine >= 0.9: 838
+  pairs at cosine >= 0.99: 370
+
+16051 pairs exceed 3000: review images not written (7-1 fallback rule).
+
+impostor review: 88 within-cell val pairs at >= 0.5; per-cell counts match 4-7-5 summarized cells: True 
+  (4-7-5 counts cover only cells with >= 10 detected images; smaller cells are listed here too)
+wrote 88 pairs to /Users/m2nwo079/Desktop/browser-face-aging/eval/results/impostor_review/pairs and /Users/m2nwo079/Desktop/browser-face-aging/eval/results/impostor_review/impostor_review.csv
+```
+
+- 완전 중복만으로도 분할 사이 누수가 있다: train-val 50쌍, train-test 55쌍, val-test 8쌍. train에 완전 중복 짝이 있는 이미지는 val 45장, test 50장이다.
+- 유사 중복(0.5 이상)은 16,051쌍으로 7-1 예비 규칙의 3,000을 넘었다. 그래서 검토 이미지를 만들지 않았다. 임계값별 쌍 수는 0.7 이상 3,069, 0.8 이상 1,127, 0.9 이상 838, 0.99 이상 370이다.
+- 128 전용 경로 확인: 200장 모두 기본 경로와 임베딩이 같았다.
+- impostor 검토: val 칸 안 0.5 이상 88쌍이며, 칸별 수가 4-7-5와 모두 같다. 검토 이미지와 라벨 CSV는 `eval/results/impostor_review/`에 있다(커밋 제외).
+- 이미 끝난 측정에 들어 있는 중복 수(7-2)는 아직 세지 않았다.
+- 결정 필요: 유사 중복 검토 범위(임계값). 예: 0.8 이상 1,127쌍은 3,000 이하다.
