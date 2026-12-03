@@ -204,7 +204,7 @@ Low-confidence decades in every report: 70s, 80s
 - 인종별 MAE는 각 인종 그룹의 연령 분포와 섞여 있다. 오차가 나이에 따라 커지므로, 고령 표본 비율이 높은 그룹(예: White)은 MAE가 커 보일 수 있다. 인종 × 연령대 분석 없이 인종별 수치를 "평가 모델의 인종 편향"으로 읽으면 안 된다.
 - 표준편차: 측정 전체 7.61년, 가정값 7.0년. 측정값으로 다시 계산해도 최소 표본 규칙은 유지된다. 30장일 때 평균 오차의 표준오차는 7.61/√30 ≈ 1.39년이고, 연령대별 최대 표준편차(70대 8.92년)를 써도 8.92/√30 ≈ 1.63년으로 기준 5.0년보다 충분히 작다.
 
-#### 4-6-2. 제안: 압축에 강한 생성기 지표 (미구현)
+#### 4-6-2. 제안: 압축에 강한 생성기 지표 (구현, 4-6-3)
 
 - 지표: 이미지마다 타임랩스 프레임의 목표 나이와 평가 모델 예측 나이 사이의 순위 상관(Spearman ρ)을 구한다. 연령대 × 인종별로 ρ의 중앙값과, ρ가 일정 값 이하인 이미지 비율을 보고한다.
 - 이유: 평가 모델이 고령을 낮게 읽어도, 목표 나이가 올라갈 때 예측 나이도 올라가기만 하면 ρ는 1에 가깝다. 절대 나이 오차와 달리 단조 증가 여부만 보므로, 이 압축의 영향을 덜 받는다.
@@ -214,7 +214,47 @@ Low-confidence decades in every report: 70s, 80s
 - 기준 기울기도 UTKFace 레이블(DEX 추정값을 사람이 검수한 값)에 의존한다. 따라서 기울기 비율도 "UTKFace 레이블 기준"의 크기다.
 - 모델끼리 비교할 때는 프레임 수를 고정한다. 프레임이 적으면 ρ의 잡음이 크다.
 
-## 5. 결정 대기 목록
+#### 4-6-3. 구현 (2026-12-03, `eval/harness.py`, 생성기 측정 전)
+
+- ρ: 이미지마다 프레임의 목표 나이와 MiVOLO 예측 나이의 Spearman ρ. 동점은 평균 순위로 처리한다(scipy가 없어 numpy로 구현하고 자체 검사를 넣었다). 예측이 모두 같으면 ρ는 정의 불가(nan)다. 정의 불가는 static output 표시와 함께 실패(`fail`)로 센다.
+- 기울기 비율: 이미지마다 예측 나이를 목표 나이에 직선 회귀한 기울기를 기준 기울기로 나눈다.
+- 기준 기울기: `eval/results/mivolo_acceptance_val.csv`(4-6-1의 val 원본 1,897장)에서 예측 나이를 레이블 나이에 회귀한 기울기다. 값은 **0.7945**(절편 7.821)이고, 하네스가 실행할 때마다 이 CSV에서 다시 계산해 출력한다. 실제 얼굴의 나이가 10년 다르면 예측은 평균 약 7.9년 다르다는 뜻이며, 4-6-1의 고령 과소추정과 맞는 크기다.
+- 출력: 연령대 × 인종 칸별, 인종별, 전체로 n, ρ 중앙값, ρ ≤ 0.5 비율, 정의 불가 수, 실패 수, 기울기 비율 중앙값을 출력한다. 이미지별 값은 `eval/results/<모델>_<분할>_per_image.csv`에 저장한다.
+- 표시: 연령대 낮은 신뢰도(70대, 80대, 4-6-1)와 정렬 낮은 신뢰도 칸(60대 Others, 70대 Black, 80대 Asian, 80대 Black, 6-6-5)을 해당 칸에 붙인다. 인종별 표에서 Asian 행을 주 사용자 집단으로 표시한다(6-6-6).
+- 절대 나이 오차는 아직 측정하지 않는다(하네스 출력에 "NOT MEASURED"로 표시).
+- smoke 체크포인트(`ml/outputs/cgan/smoke.pt`를 내보낸 `ml/outputs/onnx/cgan.onnx`)에서 `--limit 1`과 `--limit 2`로 실행해 끝까지 도는 것만 확인했다. 값은 해석하지 않는다.
+
+정해야 할 값 (제안, 승인 전, 생성기 측정 전):
+
+| 값 | 제안 | 근거 |
+|---|---|---|
+| 모델 비교용 프레임 수 `COMPARE_FRAMES` | 15 (20~89세, 약 4.9년 간격) | 하네스의 기존 기본값이다. 프레임이 15개면 우연히 생기는 ρ의 표준편차가 약 1/√14 ≈ 0.27이다. 다른 프레임 수로 돌리면 출력에 "NOT comparable"이 붙는다 |
+| 칸·인종 요약의 최소 표본 수 `MIN_N` | 10 | 이보다 작으면 n만 출력하고 요약하지 않는다(6-6-6 규칙). val의 70대·80대 비백인 칸과 50대·60대 Others는 10장 미만이라 칸 단위로는 요약되지 않고, 인종별 행에만 들어간다 |
+| ρ 하한 보고값 `RHO_LOW` | 0.5 | 4-6-2에 "일정 값"으로만 적혀 있었다. 판정 기준이 아니라 보고값이다 |
+
+### 4-7. 신원 평가 모델 ArcFace (InsightFace) 의존성 조사 (2026-12-03, 설치 전)
+
+출처: [PyPI insightface](https://pypi.org/project/insightface/), [model_zoo README](https://github.com/deepinsight/insightface/blob/master/model_zoo/README.md), [python-package docs/model_zoo.md](https://github.com/deepinsight/insightface/blob/master/python-package/docs/model_zoo.md), [WebFace260M 논문 2103.04098](https://arxiv.org/abs/2103.04098).
+
+- 패키지: `insightface` 최신 2.1(2026-10-03). 순수 파이썬 휠(`py3-none-any`)이라 빌드는 필요 없다. 필수 의존성은 numpy, onnx>=1.13, onnxruntime, opencv-python, tqdm, requests, scipy, scikit-image다.
+  - 현재 `.venv`에 없는 것: opencv-python, scipy, scikit-image, requests.
+  - opencv-python은 이미 설치된 opencv-contrib-python 5.1.0.95(MediaPipe 정렬 검사용)와 같은 `cv2` 모듈을 설치한다. OpenCV 패키지는 한 환경에 하나만 두게 되어 있어 충돌한다.
+- 라이선스: 라이브러리 코드는 MIT다. 사전학습 모델은 "non-commercial research only"이며, 자동 다운로드와 수동 다운로드 모두 해당된다. 비상업 프로젝트이고 평가에만 쓰며 배포하지 않으므로 현재 용도와 맞는다.
+- 모델 팩: 기본 팩 buffalo_l은 검출 SCRFD-10GF, 인식 ResNet50@WebFace600K로 구성되며 326MB다. antelopev2는 인식 ResNet100@Glint360K다. 팩은 GitHub `model-zoo` 릴리스나 Google Drive에서 받는다.
+- 인종별 정확도(model_zoo README, buffalo_l, MR-ALL 계열): African 90.29, Caucasian 94.70, South Asian 93.16, East Asian 74.96. **East Asian이 가장 낮다.** 주 사용자가 한국인이므로, 신원 보존 점수를 인종 사이에서 비교할 때 평가 모델 자체의 차이가 섞인다. 인종별 보고에 이 점을 함께 적어야 한다.
+- 학습 데이터 WebFace600K는 WebFace260M에서 나왔다. 논문에 따르면 이름 목록은 MS1M(Freebase 기반)과 IMDB의 유명인 이름이고, 이미지는 Google 이미지 검색으로 받았다.
+  - UTKFace는 읽은 부분에서 언급되지 않았다(본문 약 절반은 요약만 확인). 따라서 UTKFace 미포함은 미확인이다.
+  - 학습 손실용 신원 모델(FaceNet, VGGFace2)도 웹에서 모은 유명인 얼굴이라, 두 모델의 데이터 출처가 겹칠 수 있다(미확인). 4절에서 DEX를 뺀 것과 같은 종류의 위험이다.
+  - 데이터셋 이용 조건 원문은 확보하지 못했다(미확보).
+- 인식 모델의 입력 규격(112×112, 5점 정렬 템플릿, 정규화 값)은 읽은 문서에 적혀 있지 않다. 패키지 소스로 확인해야 한다(미확인).
+
+설치 방식 선택지 (결정 필요):
+
+| 방식 | 새 의존성 | 장단점 |
+|---|---|---|
+| A. `insightface` 패키지 + buffalo_l | opencv-python, scipy, scikit-image, requests | 공식 경로 그대로다. opencv-contrib-python과 충돌하므로 평가용 가상환경을 따로 만들어야 한다 |
+| B. buffalo_l의 인식 ONNX(`w600k_r50.onnx`)만 onnxruntime으로 실행 | 없음(onnxruntime 1.22.0 설치됨) | 5점 정렬과 정규화를 직접 구현한다. 공식 구현과의 일치를 MiVOLO처럼 확인해야 하며, 그 확인에는 공식 패키지 소스가 필요하다. 5점은 이미 쓰는 MediaPipe 랜드마크에서 얻을 수 있다 |
+
 
 - [ ] 서비스 나이 범위 (연령대 분포와 연령대별 평가 후 결정, 현재 자리표시 20~69)
 - [x] 학습 나이 범위 20~89세와 정규화 공식 (3절)
@@ -1017,3 +1057,8 @@ wrote /Users/m2nwo079/Desktop/browser-face-aging/eval/results/alignment/alignmen
   - 잔여: 70대 Black의 크기 중앙값은 S3 2.081%, S0 2.049%다. 80대 Black의 크기 중앙값도 S3 3.982%, S0 3.229%다.
   - 나이 차이: 80대 Indian(n 2)은 S3 2.479년, S0 0.793년이다. 40대 Asian은 S3 1.140년, S0 0.979년이다.
 - 한계: 이 칸들은 시드 0 표본 전체이며, 시드 0은 S0 실패 원인 분석에 쓰였다(6-6-4 주의 사항). 칸당 n이 작아 p95와 칸별 값의 흔들림이 크다.
+
+#### 6-6-6. 이후 규칙과 관찰 항목 (2026-12-03, 기획 담당자)
+
+- 최소 표본 수 규칙: 6-6-4의 low confidence 규칙에는 최소 표본 수가 없어서 n이 1인 칸(60대 Others)까지 표시되었다. 신중한 쪽으로 틀린 것이므로 표시는 그대로 둔다. 앞으로 새로 만드는 칸별 규칙에는 반드시 최소 표본 수를 넣는다.
+- 관찰 항목: 보충 측정(6-6-5)에서 Asian 세 칸(40대 n 16, 60대 n 10, 80대 n 7)의 MiVOLO 나이 차이가 1.0년을 넘었고 대부분 양수였다(+0.454, +0.738, +1.018). n이 작고 원인은 확인하지 않았다. 주 사용자가 한국인이므로, 모든 생성기 평가에서 Asian 칸을 따로 보고한다.
