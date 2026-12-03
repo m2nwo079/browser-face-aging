@@ -273,6 +273,7 @@ Low-confidence decades in every report: 70s, 80s
 - 보고: 칸별로 이미지 수, 쌍 수, 코사인 유사도의 중앙값, p95, p99, 최댓값. 인종별 합계도 함께 낸다.
 - 읽는 법: 생성기의 신원 점수(입력과 프레임의 유사도)는 같은 인종·연령대 칸의 p95, p99와 비교한다. 다른 인종의 기준선과 비교하지 않는다.
 - 생성기 출력 같은 지표 정의(어느 프레임을 비교할지 등)는 신원 지표 구현 때 따로 정한다.
+- 구현 세부(2026-12-03, 첫 실행 전 고정): "상위 쌍의 수"는 코사인 0.5 이상인 쌍의 수로 정의한다. 보고만 하며, 0.5는 같은 사람으로 판정하는 검증된 기준이 아니다. 인종별로 유사도가 가장 높은 20쌍의 파일 이름을 `eval/results/impostor_baseline/top_pairs.csv`(커밋 제외)에 남겨, 같은 사람인지 사람이 확인할 수 있게 한다. 칸 요약은 검출된 이미지가 10장 이상일 때만 낸다. 인종별 합계는 2장 이상 검출된 모든 칸의 칸 안 쌍을 합친다. 스크립트: `eval/impostor_baseline.py`.
 
 모델 팩 인종별 정확도 비교 (공개 수치, [model_zoo README](https://github.com/deepinsight/insightface/blob/master/model_zoo/README.md), 2026-12-03 확인):
 
@@ -320,6 +321,7 @@ Low-confidence decades in every report: 70s, 80s
   - `cv2.dnn.blobFromImage`로 (x − 127.5) / 128, BGR → RGB.
   - 점수 0.5 이상만 남기고, 거리 출력에 stride를 곱해 상자와 5점을 복원한다. 점수 순(stable)으로 정렬한 뒤 NMS 0.4를 한다.
 - det_size: 2.1은 지정하지 않으면 (128, 128)과 (640, 640) 두 해상도로 검출해 후보를 합친 뒤 NMS를 한다(이전 버전의 기본값은 640 하나). 우리도 이 기본값을 쓴다(`prepare(ctx_id=-1)`, det_size 지정 없음).
+  - 확인(2026-12-03, insightface 2.1 휠 소스): `insightface/app/face_analysis.py` 35행 `DEFAULT_DET_SIZES = [(128, 128), (640, 640)]`, 216~219행 `prepare(self, ctx_id=0, det_thresh=0.5, det_size=None)`에서 det_size가 None이면(51행 `_is_auto_det_size`) `list(DEFAULT_DET_SIZES)`를 쓴다. `insightface/model_zoo/scrfd.py` 26행에도 같은 정의가 있다. 검출기는 762행에서 해상도마다 후보를 구하고, 777행에서 합친 뒤 784행에서 NMS를 한다. 단, 564~567행에 따라 입력 크기가 고정된 ONNX는 그 크기 하나만 쓴다. det_10g는 입력 높이·너비가 동적(`[1, 3, ?, ?]`)이므로 두 해상도가 적용된다. 따라서 "2.1 기본값"이라는 기술은 맞다.
   - 바로잡음(2026-12-03, 일치 확인 전): 처음에는 640 하나로 고정하려 했다. 그런데 우리 구현을 일치 확인 표본에 처음 돌려 보니 30장 중 한 장도 검출되지 않았다. 정렬된 128px 얼굴 크롭을 640으로 키우면 얼굴이 화면을 꽉 채워 검출 점수가 0.06 아래에 머물렀다(첫 이미지 기준). 원래 크기 128에서는 0.765였다. 그래서 2.1 기본값으로 바꿨다. 일치 기준(4-7-2)은 바꾸지 않았다. 공식 경로에서도 같은 설정을 쓴다.
 - 정렬: 5점을 템플릿 `arcface_dst`((38.2946, 51.6963), (73.5318, 51.5014), (56.0252, 71.7366), (41.5493, 92.3655), (70.7299, 92.2041))에 유사 변환(skimage `SimilarityTransform.estimate`, Umeyama)으로 맞춘다. `cv2.warpAffine`(bilinear, 바깥 0)으로 112×112를 자른다.
 - 인식(w600k_r50): 입력 112×112. 그래프 앞 8개 노드에 Sub·Mul이 없으므로 정규화는 (x − 127.5) / 127.5다. BGR → RGB로 넣고, 출력 512차원 임베딩을 정규화하지 않은 채 돌려준다. 유사도는 코사인이다.
@@ -365,6 +367,84 @@ RESULT: PASS
 
 - 쌍별 유사도 범위(최소 −0.1625, 중앙값 0.0069, 최대 0.1922)는 val 실제 얼굴 30장, 서로 다른 이미지 쌍의 값이다. 보고만 하며, impostor 기준선은 승인된 설계대로 칸별로 따로 잰다.
 - 생성기 출력은 읽지 않았다.
+
+#### 4-7-4. 하네스 신원 지표 (2026-12-03, `eval/harness.py`, 생성기 측정 전)
+
+- 프레임마다 입력 얼굴과 생성 얼굴의 ArcFace 코사인 유사도를 잰다(`eval/arcface.py`, 128px 경로).
+- 생성 프레임에서 얼굴이 검출되지 않으면 검출 실패로 따로 센다. 유사도 평균에서 조용히 빼지 않는다. 칸마다 다음을 출력한다.
+  - 입력 얼굴 미검출 수
+  - 실패 프레임 수 / 전체 프레임 수
+  - 실패 프레임이 하나라도 있는 이미지 수
+  - 이 원시 개수는 10장 미만 칸에서도 출력한다. 유사도 요약(이미지별 평균·최솟값의 중앙값)만 10장 이상일 때 낸다.
+- 연령대 × 인종 칸별, 인종별(Asian 따로 표시), 전체로 보고한다. 전체 행에는 "인종을 합친 값이므로 인종 사이 비교 금지"를 붙인다. 기존 low confidence 표시를 칸에 붙인다.
+- 이미지별 CSV에 입력 검출 여부, 유사도 평균·최솟값, 미검출 프레임 수를, 프레임별 CSV에 검출 여부와 유사도를 저장한다.
+- smoke 체크포인트로 `--limit 1` 실행이 끝까지 도는 것만 확인했다. 출력 확인 중 전체 합계 줄의 값이 일부 보였으나 해석하지 않았다.
+
+#### 4-7-5. impostor 기준선 결과 (2026-12-03, val 원본, 생성기 출력 사용 안 함)
+
+- 실행: `.venv/bin/python eval/impostor_baseline.py`. 커밋 `4b1be85` 위의 미커밋 작업 트리에서 실행했다. 칸별 값은 `eval/results/impostor_baseline/cells.csv`, 상위 쌍은 `top_pairs.csv`에 저장했다(커밋 제외).
+- 원본 검출 실패: **1,897장 중 0장.**
+
+출력 그대로(경고 줄 제외):
+
+```
+impostor baseline: ArcFace buffalo_l cosine between different val originals in the same decade x race
+128 px path as in the harness; 1897 val images; summaries need >= 10 detected images
+high = pairs with cosine >= 0.5 (reporting only, not a same-person threshold)
+decade race     imgs undet  pairs  median     p95     p99     max  high
+20s    White     199     0  19701   0.011   0.115   0.168   0.686     4
+20s    Black     186     0  17205   0.017   0.143   0.208   1.000     5
+20s    Asian     133     0   8778   0.023   0.176   0.260   1.000    13
+20s    Indian    150     0  11175   0.024   0.159   0.229   0.679     6
+20s    Others     67     0   2211   0.012   0.133   0.199   0.599     2
+30s    White     175     0  15225   0.009   0.110   0.163   0.792     5
+30s    Black     126     0   7875   0.013   0.139   0.222   1.000    29
+30s    Asian      53     0   1378   0.017   0.143   0.197   0.698     3
+30s    Indian     72     0   2556   0.018   0.142   0.193   0.496     0
+30s    Others     28     0    378   0.014   0.124   0.190   0.261     0
+40s    White     112     0   6216   0.007   0.111   0.155   0.320     0
+40s    Black      42     0    861   0.016   0.145   0.363   0.747     9
+40s    Asian      16     0    120   0.025   0.115   0.207   0.232     0
+40s    Indian     43     0    903   0.025   0.173   0.238   0.312     0
+40s    Others     12     0     66   0.003   0.127   0.186   0.218     0
+50s    White     137     0   9316   0.010   0.117   0.163   0.649     6
+50s    Black      31     0    465   0.021   0.149   0.191   0.269     0
+50s    Asian      12     0     66   0.029   0.141   0.183   0.234     0
+50s    Indian     45     0    990   0.020   0.164   0.223   0.321     0
+50s    Others      6     0  detected 6 < 10, not summarized
+60s    White      85     0   3570   0.014   0.117   0.167   0.688     4
+60s    Black      20     0    190   0.025   0.156   0.224   0.258     0
+60s    Asian      10     0     45   0.022   0.139   0.244   0.320     0
+60s    Indian     16     0    120   0.022   0.164   0.217   0.287     0
+60s    Others      1     0  detected 1 < 10, not summarized  [alignment low confidence]
+70s    White      48     0   1128   0.006   0.116   0.177   0.273     0
+70s    Black       9     0  detected 9 < 10, not summarized  [alignment low confidence]
+70s    Asian       8     0  detected 8 < 10, not summarized
+70s    Indian      5     0  detected 5 < 10, not summarized
+70s    Others      0     0  detected 0 < 10, not summarized
+80s    White      37     0    666   0.027   0.168   0.261   0.671     2
+80s    Black       4     0  detected 4 < 10, not summarized  [alignment low confidence]
+80s    Asian       7     0  detected 7 < 10, not summarized  [alignment low confidence]
+80s    Indian      2     0  detected 2 < 10, not summarized
+80s    Others      0     0  detected 0 < 10, not summarized
+
+per race, pooled over all within-cell pairs (every cell with >= 2 detected images)
+race            imgs undet  pairs  median     p95     p99     max  high
+White            793     0  55822   0.010   0.115   0.166   0.792    21
+Black            418     0  26638   0.016   0.143   0.212   1.000    43
+Asian            239     0  10436   0.023   0.172   0.255   1.000    16  (main audience, always reported separately)
+Indian           333     0  15755   0.023   0.158   0.225   0.679     6
+Others           114     0   2670   0.012   0.130   0.200   0.599     2
+
+undetected val originals: 0 of 1897
+wrote /Users/m2nwo079/Desktop/browser-face-aging/eval/results/impostor_baseline/cells.csv and /Users/m2nwo079/Desktop/browser-face-aging/eval/results/impostor_baseline/top_pairs.csv
+```
+
+- 읽는 법: 생성기의 신원 점수는 같은 연령대 × 인종 칸의 p95, p99와 비교한다. 다른 인종의 기준선과 비교하지 않는다.
+- 중앙값은 모든 칸에서 0.003~0.029, p99는 0.155~0.363이다.
+- 최댓값이 1.000인 칸이 세 개 있다(20대 Black, 20대 Asian, 30대 Black). 상위 쌍 CSV에서 코사인 0.999 이상인 쌍은 4개다(30대 Black 2, 20대 Black 1, 20대 Asian 1). val 안에 같은 이미지나 같은 사람이 다른 파일 이름으로 들어 있을 수 있다(미확인). 같은 사람인지는 `top_pairs.csv`를 사람이 보고 판단한다.
+- 30대 Black은 0.5 이상인 쌍이 29개로 다른 칸보다 많고, 40대 Black은 p99가 0.363으로 가장 높다. 같은 사람이 여러 장 있으면 이렇게 될 수 있지만 원인은 확인하지 않았다.
+- Asian 칸의 중앙값과 p99는 White보다 높은 편이다(인종별 합계 p99: Asian 0.255, White 0.166). 같은 기준선을 인종 사이에 쓰면 안 된다는 4-7 규칙과 맞는 양상이다.
 
 
 - [ ] 서비스 나이 범위 (연령대 분포와 연령대별 평가 후 결정, 현재 자리표시 20~69)
