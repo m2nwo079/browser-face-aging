@@ -67,6 +67,25 @@ def similarity_from_eyes(left, right):
     return a, b, tx, ty
 
 
+def similarity_from_points(points, template, idx, weights=None):
+    """(a, b, tx, ty) mapping the image to the chip, as similarity_from_eyes returns.
+
+    Weighted least squares fit template -> image (error measured in image coordinates,
+    the dlib direction, docs/model-plan.md 6-3-7), then inverted for warp().
+    """
+    w = np.ones(len(idx)) if weights is None else np.asarray(weights, dtype=np.float64)
+    src = template[idx, 0] + 1j * template[idx, 1]
+    dst = points[idx, 0] + 1j * points[idx, 1]
+    ms, md = (w * src).sum() / w.sum(), (w * dst).sum() / w.sum()
+    s, d = src - ms, dst - md
+    # image = z * chip + t, with z = a + ib meaning [[a, -b], [b, a]].
+    z = (w * np.conj(s) * d).sum() / (w * np.abs(s) ** 2).sum()
+    t = md - z * ms
+    inv = 1 / z
+    ti = -t * inv
+    return inv.real, inv.imag, ti.real, ti.imag
+
+
 def warp(rgb, a, b, tx, ty, size=CONFIG["template_size"]):
     """Bilinear inverse warp. Pixel i covers [i, i+1); centers at i + 0.5. Outside is black."""
     h, w = rgb.shape[:2]
@@ -107,6 +126,15 @@ if __name__ == "__main__":
     for src, key in (((300.0, 410.0), "template_left_eye"), ((420.0, 380.0), "template_right_eye")):
         dst = (a * src[0] - b * src[1] + tx, b * src[0] + a * src[1] + ty)
         assert np.allclose(dst, CONFIG[key]), (dst, CONFIG[key])
+    # A multi-point fit of an exact similarity must recover its inverse, with any weights.
+    rng = np.random.default_rng(0)
+    tmpl = rng.uniform(40, 160, (10, 2))
+    z0, t0 = 1.7 * np.exp(0.3j), 120 - 45j
+    img_pts = z0 * (tmpl[:, 0] + 1j * tmpl[:, 1]) + t0
+    img_pts = np.stack([img_pts.real, img_pts.imag], axis=1)
+    a, b, tx, ty = similarity_from_points(img_pts, tmpl, np.arange(10), rng.uniform(0.2, 1.0, 10))
+    inv = complex(a, b) * (img_pts[:, 0] + 1j * img_pts[:, 1]) + complex(tx, ty)
+    assert np.allclose(np.stack([inv.real, inv.imag], axis=1), tmpl)
     # Identity warp must reproduce the image.
     img = (np.arange(200 * 200 * 3) % 251).astype(np.uint8).reshape(200, 200, 3)
     assert np.array_equal(warp(img, 1.0, 0.0, 0.0, 0.0), img)
