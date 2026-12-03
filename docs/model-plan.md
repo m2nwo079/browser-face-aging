@@ -464,6 +464,51 @@ delta_geo calibration: val seed 2, 316 sampled, 313 used, 3 skipped
 - 파이프라인(템플릿, padding, 검출기)을 고친 뒤 시드 1의 새 표본으로 다시 판정한다.
 - 그래도 맞출 수 없으면 6-4의 선택지 B로 넘어간다.
 
+#### 6-3-5. 6-3 측정 결과 (2026-12-03, 기준 그대로 판정)
+
+판정: **불합격.** 기하(주 기준), SSIM 안전장치, MiVOLO 나이 기준 모두 통과하지 못했다. 진단 부분집합에서도 모두 불합격이다.
+
+- 이 결과는 **브라우저 CPU 경로**를 나타낸다. Python MediaPipe 1.2.3(CPU)으로 측정했고, macOS에서 6-5를 통과한 것은 CPU 경로뿐이다(6-5-2, 6-5-3). GPU 경로의 결과로 볼 수 없다.
+- 실행: `.venv/bin/python eval/alignment_check.py`, 기준 커밋 `d01a708`. 스크립트는 측정 전에 커밋되지 않았다(미추적 상태로 실행, SHA-256 `4b7c83d732537b301b51d19cd612d4589b89def3a3b8c0cecfcb3c5dac109c65`). 결과를 본 뒤 스크립트와 기준은 고치지 않았다.
+- 이미지별 값: `eval/results/alignment/alignment_check_6-3.csv`(커밋하지 않음).
+
+출력 그대로(MediaPipe·torch 경고 줄 제외):
+
+```
+sample: val seed 0, up to 20 per decade x race: 508 drawn, 504 judged
+  excluded (registration failed): 1  20s White: 1
+  excluded (no face (our pipeline)): 3  70s Black: 2, 80s White: 1
+  pairs without dlib S_ref (no dlib face; kept for geometry and age, left out of SSIM): 4
+
+[all judged pairs] n 504
+  6-3-1 translation_px  median 4.095 (<= 2.0)  p95 11.420 (<= 5.0)  FAIL
+  6-3-1 rotation_deg    median 1.096 (<= 1.0)  p95 4.958 (<= 3.0)  FAIL
+  6-3-1 scale_pct       median 4.040 (<= 2.0)  p95 13.569 (<= 5.0)  FAIL
+  6-3-2 SSIM: 70 of 500 images >= S_ref - 0.1388 (need >= 50%), median SSIM(ours) 0.6334 >= median S_ref 0.9847 - 0.1388  FAIL
+  6-3-3 MiVOLO age (ours - official): mean |diff| 1.131 (<= 1.0), mean signed +0.225 (|.| <= 0.5)  FAIL
+
+RESULT (all judged pairs): geometry FAIL (primary), SSIM guard FAIL, MiVOLO age FAIL
+
+DIAGNOSTIC (not judged): pairs whose dlib reproduction is within all three 6-3-0 limits
+
+[diagnostic subset] n 188
+  6-3-1 translation_px  median 3.979 (<= 2.0)  p95 9.975 (<= 5.0)  FAIL
+  6-3-1 rotation_deg    median 0.916 (<= 1.0)  p95 3.895 (<= 3.0)  FAIL
+  6-3-1 scale_pct       median 3.927 (<= 2.0)  p95 10.972 (<= 5.0)  FAIL
+  6-3-2 SSIM: 22 of 188 images >= S_ref - 0.1388 (need >= 50%), median SSIM(ours) 0.6578 >= median S_ref 0.9914 - 0.1388  FAIL
+  6-3-3 MiVOLO age (ours - official): mean |diff| 1.029 (<= 1.0), mean signed +0.155 (|.| <= 0.5)  FAIL
+```
+
+연령대 × 인종별 MiVOLO 예측 나이 차이(우리 − 공식)는 33칸 중 절댓값 평균이 가장 큰 칸이 60대 Asian(n 10, 2.035년), 80대 Black(n 4, 1.922년), 60대 Indian(n 16, 1.764년)이다. 전체 칸 수치는 실행 로그와 CSV에 있다. 작은 칸(n ≤ 10)은 흔들림이 크다.
+
+참고 사항:
+- 분리 규칙으로 제외된 다중 얼굴 원본은 0건이다.
+- "no face (our pipeline)" 3건과 "registration failed" 1건은 6-3 표본 규칙(얼굴이 검출된 것만 사용)에 따라 판정에서 뺐다. 판정은 이 4건과 관계없이 불합격이다.
+- 진단 부분집합에서도 이동 중앙값이 약 4px로 전체와 거의 같다. 따라서 큰 잔여는 공식 정렬본 쪽 흔들림보다 우리 파이프라인에서 온다고 본다.
+- 부호 있는 값(진단, 판정에 쓰지 않음): 회전 중앙값 +0.389°, 크기 중앙값 +1.004%(양수 57%). 절댓값 중앙값(1.1°, 4.0%)에 비해 치우침은 작아, 한 방향의 고정 오프셋보다는 이미지별 흩어짐이 크다.
+- 추론(확인 안 됨): 공식 정렬본은 dlib 68점 전체를 템플릿에 맞추고, 우리 파이프라인은 MediaPipe 두 눈 중심만 맞춘다. 이동 중앙값(약 4px)이 6-3에서 적은 공식 정렬본 안의 눈 위치 흩어짐(3~4px)과 같은 크기인 것과 맞는 양상이다.
+- 다음(6-3-4): 기준값은 바꾸지 않는다. 파이프라인(템플릿, 맞추는 점, padding)을 고친 뒤 시드 1의 새 표본으로 다시 판정하거나, 선택지 B로 넘어간다. 어느 쪽으로 갈지는 기획 담당자가 정한다.
+
 ### 6-4. 두 선택지 비교와 결정
 
 - 선택지 A: 공식 정렬본으로 학습하고, 브라우저 파이프라인을 공식 정렬 방식에 맞춘다(6-3으로 검증).
@@ -576,4 +621,13 @@ browser_safari_gpu.json: delegate GPU, tasks-vision 1.2.3, model hash ok True
 - 결과 파일끼리 대조: Chrome GPU와 Safari GPU는 랜드마크 최대 차이 0px, 크롭 30장 모두 같다. Chrome CPU와 Safari CPU도 서로 완전히 같다. 같은 브라우저의 CPU와 GPU 사이 랜드마크 최대 차이는 6.62px다.
 - 두 브라우저의 GPU 결과가 비트 단위로 같은 이유는 확인하지 않았다. WebGL 렌더러 문자열은 Chrome이 "ANGLE (Apple, ANGLE Metal Renderer: Apple M4)", Safari가 "Apple GPU"로 서로 다르게 기록되었다. 파일의 기록 시각과 UA도 서로 달라 같은 파일을 복사한 것은 아니다.
 - 따라서 macOS에서는 CPU 경로만 6-5를 통과했다. 6-3을 Python에서 측정한 결과는 CPU 경로의 브라우저 결과로만 간주할 수 있다. GPU 경로를 쓸지, 쓴다면 어떻게 할지는 기획 담당자가 정한다.
-- iPhone: HTTPS로 배포한 뒤 확인한다. 일반 http LAN 접속에서는 secure context가 아니어서 GPU 기능이 꺼질 수 있다.
+- iPhone: HTTPS로 배포한 뒤 확인한다. 일반 http LAN 접속에서는 secure context가 아니어서 GPU 기능이 꺼질 수 있다. 확인 항목:
+  - CPU 경로의 6-5 일치(같은 30장, 같은 기준).
+  - iPhone에서 랜드마크 검출 시간(CPU). 휴대폰에서의 CPU 비용은 아직 측정하지 않았다.
+
+#### 6-5-3. 결정: 랜드마크 검출은 CPU delegate만 쓴다 (2026-12-02, 기획 담당자)
+
+- 결정: 얼굴 랜드마크 검출(MediaPipe Face Landmarker)은 CPU delegate로만 실행한다. 생성기는 계속 WebGPU를 쓴다.
+- 이유: 랜드마크 검출은 사진마다 한 번만 하고 타임랩스 프레임마다 하지 않으므로 GPU로 얻는 속도 이득이 작다. 그리고 6-5를 통과한 것은 CPU 경로뿐이다.
+- 고정: `eval/parity/align_config.json`에 `"delegate": "CPU"`와 프론트엔드 담당자용 안내를 넣었다. 제품은 랜드마크 검출기를 `baseOptions.delegate = "CPU"`로 만들어야 한다.
+- 추론(확인 안 됨): Chrome GPU와 Safari GPU 결과가 비트 단위로 같고, 두 브라우저의 CPU 결과도 서로 같았다. 따라서 GPU 경로의 차이는 브라우저보다 GPU 계산 자체(정밀도나 연산 구현)에서 오는 것으로 보인다.

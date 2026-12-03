@@ -5,11 +5,25 @@
   "python_mediapipe": "1.2.3",
   "web_tasks_vision": "1.2.3",
   "num_faces": 1,
-  "eye_left_indices": [33, 133],
-  "eye_right_indices": [362, 263],
+  "delegate": "CPU",
+  "delegate_note": "Frontend: the product must create the landmarker with baseOptions.delegate = 'CPU'. Only the CPU path passed Python-browser parity (docs/model-plan.md 6-5-2). The generator keeps using WebGPU.",
+  "eye_left_indices": [
+    33,
+    133
+  ],
+  "eye_right_indices": [
+    362,
+    263
+  ],
   "template_size": 200,
-  "template_left_eye": [61.22, 60.75],
-  "template_right_eye": [136.31, 60.53],
+  "template_left_eye": [
+    61.22,
+    60.75
+  ],
+  "template_right_eye": [
+    136.31,
+    60.53
+  ],
   "template_source": "mean MediaPipe eye centers on 991 aligned UTKFace chips (eval/landmark_stats.py, seed 0, n 1000)",
   "interpolation": "bilinear, pixel centers at i + 0.5, outside the source is black, round with floor(x + 0.5)"
 }
