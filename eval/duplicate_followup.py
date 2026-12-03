@@ -8,6 +8,8 @@ Modes:
               eval/results/duplicates/band_review/ (not committed).
   --counts    how many exact duplicates each completed measurement included.
               Near duplicates are not counted until the band rule is set (7-4).
+  --band-rest the 0.8-0.9 cross-split pairs not in the band sample, for full labeling (7-7),
+              written to eval/results/duplicates/band_08_09_rest/ (not committed).
   --impostor  recompute the impostor baseline (4-7-5) from the cached embeddings, excluding
               the review pairs labeled same photo or same person (7-6). Unsure pairs are
               kept and counted separately. First checks that the cached embeddings reproduce
@@ -17,6 +19,7 @@ Usage:
   .venv/bin/python eval/duplicate_followup.py --bands
   .venv/bin/python eval/duplicate_followup.py --counts
   .venv/bin/python eval/duplicate_followup.py --impostor
+  .venv/bin/python eval/duplicate_followup.py --band-rest
 """
 
 import argparse
@@ -135,6 +138,18 @@ def counts():
     print("'w/ train dup' for train sets counts other train images with the same pixels.")
 
 
+def band_rest():
+    rows = load_rows()
+    exact = exact_pairs(rows)
+    with open(dc.OUT / "band_review" / "band_review.csv") as f:
+        done = {frozenset((r["file_a"], r["file_b"])) for r in csv.DictReader(f)}
+    rest = [(i, j, c, (i, j) in exact) for i, j, c in sorted(cross_split_pairs(rows))
+            if 0.8 <= c < 0.9 and frozenset((rows[i]["file"], rows[j]["file"])) not in done]
+    out = dc.OUT / "band_08_09_rest"
+    dc.write_review(rest, rows, out, "band_08_09_rest.csv")
+    print(f"0.8-0.9 cross-split pairs not in the band sample: {len(rest)} -> {out / 'band_08_09_rest.csv'}")
+
+
 def impostor():
     rows = load_rows()
     data = np.load(dc.OUT / "embeddings_det128.npz")
@@ -204,5 +219,6 @@ if __name__ == "__main__":
     g.add_argument("--bands", action="store_true")
     g.add_argument("--counts", action="store_true")
     g.add_argument("--impostor", action="store_true")
+    g.add_argument("--band-rest", action="store_true")
     a = p.parse_args()
-    bands() if a.bands else counts() if a.counts else impostor()
+    bands() if a.bands else counts() if a.counts else band_rest() if a.band_rest else impostor()

@@ -7,7 +7,10 @@ no similarity, band, source file or file names (UTKFace names contain age and ra
 Progress is saved after every label to eval/results/labeling/progress.json (not committed).
 Export writes the labels into the label column of both CSVs.
 
-Usage: .venv/bin/python eval/labeling/server.py [--port 8765]
+Sets (--set): "review" = band sample + impostor review (7-5, default);
+"band-rest" = the remaining 0.8-0.9 pairs (7-7). Each set keeps its own progress file.
+
+Usage: .venv/bin/python eval/labeling/server.py [--set review|band-rest] [--port 8765]
 Then open http://127.0.0.1:8765/
 """
 
@@ -20,11 +23,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = Path(__file__).resolve().parent / "index.html"
-SOURCES = {
-    "band": ROOT / "eval/results/duplicates/band_review/band_review.csv",
-    "impostor": ROOT / "eval/results/impostor_review/impostor_review.csv",
+SETS = {
+    "review": ({
+        "band": ROOT / "eval/results/duplicates/band_review/band_review.csv",
+        "impostor": ROOT / "eval/results/impostor_review/impostor_review.csv",
+    }, ROOT / "eval/results/labeling/progress.json"),
+    "band-rest": ({
+        "rest": ROOT / "eval/results/duplicates/band_08_09_rest/band_08_09_rest.csv",
+    }, ROOT / "eval/results/labeling/progress_band_08_09_rest.json"),
 }
-PROGRESS = ROOT / "eval/results/labeling/progress.json"
+SOURCES, PROGRESS = SETS["review"]
 LABELS = ["same photo", "same person", "different person", "unsure"]
 SEED = 0
 HOST = "127.0.0.1"
@@ -48,8 +56,6 @@ def load_items():
     return items
 
 
-ITEMS = load_items()
-IMAGES = {item_id: ROOT / image for item_id, image in ITEMS}
 
 
 def load_progress():
@@ -120,7 +126,13 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--set", choices=list(SETS), default="review")
     parser.add_argument("--port", type=int, default=8765)
-    port = parser.parse_args().port
+    args = parser.parse_args()
+    port = args.port
+    SOURCES, PROGRESS = SETS[args.set]
+    ITEMS = load_items()
+    IMAGES = {item_id: ROOT / image for item_id, image in ITEMS}
+    print(f"set {args.set}: progress file {PROGRESS.relative_to(ROOT)}")
     print(f"{len(ITEMS)} pairs; open http://{HOST}:{port}/  (Ctrl+C to stop)")
     ThreadingHTTPServer((HOST, port), Handler).serve_forever()
