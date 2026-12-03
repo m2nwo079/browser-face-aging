@@ -224,7 +224,7 @@ Low-confidence decades in every report: 70s, 80s
 - [x] 학습 손실용 나이 회귀 모델 구조 확정 (4-3절)
 - [x] UTKFace와 IMDB-WIKI 중복 확인: 보류 (4-5절)
 - [ ] VGGFace2 데이터셋 이용 조건 확인 (공식 페이지에 조건 없음. 그대로 쓸지, 학습 손실 신원 모델을 바꿀지 결정)
-- [ ] **학습 시작 전 필수: 정렬 일치도 검증.** 아직 하지 않았다(2026-12-02에 건너뜀). 브라우저 정렬 파이프라인(MediaPipe로 두 눈 검출 → 측정한 눈 템플릿으로 유사 변환, `docs/face-alignment-survey.md`)이 학습용 정렬본과 같은 결과를 내는지 확인한다. UTKFace in-the-wild 원본에서 고정 시드로 표본을 뽑아 이 파이프라인으로 정렬하고, 같은 파일의 정렬본 미러와 눈·코·입 위치 오차를 비교한다. 오차가 크면 학습 입력과 서비스 입력의 분포가 달라 결과 품질이 떨어진다. in-the-wild 원본이 필요하다.
+- [x] **학습 시작 전 필수: 정렬 일치도 검증.** 완료(2026-12-03, 6-6-3). S3 다점 정렬이 val 시드 1에서 6-3 기준을 모두 통과했다. macOS 브라우저 CPU 경로의 결과이며, iPhone 확인은 HTTPS 배포 뒤로 남아 있다. 한계: 고령 비백인 14칸은 S3로 측정되지 않았다(6-6-3). 아래는 처음 적은 항목 설명이다. 파이프라인은 두 눈 맞춤에서 S3로 바뀌었다(6-3-7). 이전 상태: 아직 하지 않았다(2026-12-02에 건너뜀). 브라우저 정렬 파이프라인(MediaPipe로 두 눈 검출 → 측정한 눈 템플릿으로 유사 변환, `docs/face-alignment-survey.md`)이 학습용 정렬본과 같은 결과를 내는지 확인한다. UTKFace in-the-wild 원본에서 고정 시드로 표본을 뽑아 이 파이프라인으로 정렬하고, 같은 파일의 정렬본 미러와 눈·코·입 위치 오차를 비교한다. 오차가 크면 학습 입력과 서비스 입력의 분포가 달라 결과 품질이 떨어진다. in-the-wild 원본이 필요하다.
 
 ## 6. 정렬 일치도 검증 (제안, 2026-12-02, 측정 전)
 
@@ -628,7 +628,7 @@ CONFIRMATION (S3, train seed 12): PASS (geometry PASS, SSIM PASS, age PASS)
 ```
 
 한계:
-- 칸 범위: 시드 10 템플릿 표본이 작은 칸의 train 이미지를 모두 가져갔다. 그래서 시드 11과 12에는 13칸이 비어 있다: 50대 이상 Asian(4칸), 40대 이상 Others(5칸), 70대·80대 Black과 Indian(4칸). 시드 12에서는 40대 Asian(5장)과 60대 Indian(8장)도 작다. 따라서 train 결과는 고령 비백인 얼굴을 거의 다루지 않는다. val 시드 1 판정 표본은 따로 뽑으므로 이 칸들이 들어간다.
+- 칸 범위: 시드 10 템플릿 표본이 작은 칸의 train 이미지를 모두 가져갔다. 그래서 시드 11과 12에는 13칸이 비어 있다: 50대 이상 Asian(4칸), 40대 이상 Others(5칸), 70대·80대 Black과 Indian(4칸). 시드 12에서는 40대 Asian(5장)과 60대 Indian(8장)도 작다. 따라서 train 결과는 고령 비백인 얼굴을 거의 다루지 않는다. ~~val 시드 1 판정 표본은 따로 뽑으므로 이 칸들이 들어간다.~~ (바로잡음, 2026-12-03: 틀린 예상이었다. val 시드 1 표본에도 고령 비백인 14칸이 비어 있다. 6-6-3 참고.)
 - 인종별 MiVOLO 나이 차이는 Black에서 절댓값 평균 1.059년으로, 전체 기준(1.0년)을 넘는다. 인종별 값은 판정 기준이 아니며 보고만 한다.
 - 시드 11의 S0 결과(이동 중앙값 4.29px)는 val 시드 0의 결과(6-3-5, 4.10px)와 비슷하다.
 
@@ -834,3 +834,97 @@ browser_safari_gpu.json: delegate GPU, tasks-vision 1.2.3, model hash ok True
   - MiVOLO 0.854 / +0.076년, 인종별 값(Black 1.059 등)도 같다.
 - 쌍 단위: 407쌍 모두 이동, 회전, 크기, SSIM, S_ref, 두 예측 나이가 `align_dev_confirm_seed12_S3.csv`와 저장 자릿수에서 같다.
 - 새로 추가한 보고(칸별 장수, 칸별 잔여, 인종별 나이 차이)도 이 실행에서 오류 없이 출력되었다.
+
+#### 6-6-3. val 시드 1 판정 결과 (2026-12-03, 기준 그대로 판정)
+
+판정: **통과.** 6-3-1(기하, 주 기준), 6-3-2(SSIM 안전장치), 6-3-3(MiVOLO 나이)를 모두 통과했다. 진단 부분집합도 모두 통과했다.
+
+- 이 결과는 **macOS의 브라우저 CPU 경로**를 나타낸다. Python MediaPipe 1.2.3 CPU로 측정했고, S3 파이프라인은 Chrome과 Safari의 CPU 경로에서 6-5를 통과했다(6-5-6). iPhone 확인은 HTTPS 배포 뒤로 남아 있다(6-5-2의 확인 항목).
+- 실행: `.venv/bin/python eval/alignment_check.py`(기본값). 커밋 `61048a3`(스크립트는 `6fedadf`에서 커밋됨)에서 작업 트리에 변경이 없는 상태로 실행했다. 스크립트 SHA-256은 `0385808aa9769320e810ed302167b69826cfa97e47ba227ffd29cfd60a8ae3c0`이다.
+- 6-6-1 규칙: 실행은 오류 없이 한 번에 끝났다. 수정하거나 다시 실행한 것은 없다.
+- 이미지별 값: `eval/results/alignment/alignment_check_6-3_seed1.csv`(커밋하지 않음).
+
+출력 그대로(MediaPipe·torch 경고 줄 제외):
+
+```
+6-3 alignment check: our pipeline (S3, MediaPipe CPU, represents the browser CPU path) vs official chips
+sample: val seed 1, seed 0 files excluded, up to 20 per decade x race: 356 drawn, 350 judged
+  per cell (judged / drawn): 20s Asian: 20/20, 20s Black: 20/20, 20s Indian: 20/20, 20s Others: 20/20, 20s White: 18/20, 30s Asian: 20/20, 30s Black: 19/20, 30s Indian: 19/20, 30s Others: 8/8, 30s White: 20/20, 40s Black: 20/20, 40s Indian: 20/20, 40s White: 20/20, 50s Black: 11/11, 50s Indian: 20/20, 50s White: 20/20, 60s White: 19/20, 70s White: 19/20, 80s White: 17/17
+  excluded (no face (our pipeline)): 6  20s White: 2, 30s Black: 1, 30s Indian: 1, 60s White: 1, 70s White: 1
+  pairs without dlib S_ref (no dlib face; kept for geometry and age, left out of SSIM): 0
+
+[all judged pairs] n 350
+  6-3-1 translation_px  median 1.018 (<= 2.0)  p95 3.061 (<= 5.0)  PASS
+  6-3-1 rotation_deg    median 0.483 (<= 1.0)  p95 1.795 (<= 3.0)  PASS
+  6-3-1 scale_pct       median 0.833 (<= 2.0)  p95 3.463 (<= 5.0)  PASS
+  6-3-2 SSIM: 298 of 350 images >= S_ref - 0.1388 (need >= 50%), median SSIM(ours) 0.9228 >= median S_ref 0.9847 - 0.1388  PASS
+  6-3-3 MiVOLO age (ours - official): mean |diff| 0.764 (<= 1.0), mean signed +0.122 (|.| <= 0.5)  PASS
+
+RESULT (all judged pairs): geometry PASS (primary), SSIM guard PASS, MiVOLO age PASS
+
+DIAGNOSTIC (not judged): pairs whose dlib reproduction is within all three 6-3-0 limits
+
+[diagnostic subset] n 130
+  6-3-1 translation_px  median 0.897 (<= 2.0)  p95 2.047 (<= 5.0)  PASS
+  6-3-1 rotation_deg    median 0.401 (<= 1.0)  p95 1.402 (<= 3.0)  PASS
+  6-3-1 scale_pct       median 0.777 (<= 2.0)  p95 2.767 (<= 5.0)  PASS
+  6-3-2 SSIM: 114 of 130 images >= S_ref - 0.1388 (need >= 50%), median SSIM(ours) 0.9384 >= median S_ref 0.9908 - 0.1388  PASS
+  6-3-3 MiVOLO age (ours - official): mean |diff| 0.773 (<= 1.0), mean signed +0.126 (|.| <= 0.5)  PASS
+
+Residual by decade x race (reported only, not a criterion):
+  20s Asian   n  20  translation px median 0.938 p95 2.129  |rotation| deg median 0.392 p95 1.863  |scale| % median 0.770 p95 4.634
+  20s Black   n  20  translation px median 1.057 p95 2.595  |rotation| deg median 0.471 p95 1.613  |scale| % median 1.254 p95 3.281
+  20s Indian  n  20  translation px median 1.129 p95 2.277  |rotation| deg median 0.713 p95 1.418  |scale| % median 0.660 p95 2.725
+  20s Others  n  20  translation px median 1.363 p95 4.583  |rotation| deg median 0.762 p95 1.828  |scale| % median 1.064 p95 3.423
+  20s White   n  18  translation px median 1.139 p95 2.936  |rotation| deg median 0.299 p95 3.145  |scale| % median 0.940 p95 2.873
+  30s Asian   n  20  translation px median 0.795 p95 2.004  |rotation| deg median 0.363 p95 0.915  |scale| % median 0.445 p95 2.392
+  30s Black   n  19  translation px median 1.141 p95 2.811  |rotation| deg median 0.586 p95 1.334  |scale| % median 1.389 p95 3.413
+  30s Indian  n  19  translation px median 0.947 p95 2.257  |rotation| deg median 0.225 p95 1.002  |scale| % median 0.678 p95 2.273
+  30s Others  n   8  translation px median 0.731 p95 1.301  |rotation| deg median 0.444 p95 0.973  |scale| % median 0.660 p95 1.179
+  30s White   n  20  translation px median 1.155 p95 3.624  |rotation| deg median 0.589 p95 2.130  |scale| % median 1.037 p95 3.435
+  40s Black   n  20  translation px median 0.946 p95 6.275  |rotation| deg median 0.827 p95 2.753  |scale| % median 0.643 p95 6.315
+  40s Indian  n  20  translation px median 0.827 p95 4.286  |rotation| deg median 0.447 p95 1.791  |scale| % median 0.632 p95 2.706
+  40s White   n  20  translation px median 0.846 p95 2.317  |rotation| deg median 0.482 p95 1.707  |scale| % median 0.920 p95 3.379
+  50s Black   n  11  translation px median 1.046 p95 3.005  |rotation| deg median 0.305 p95 0.979  |scale| % median 0.371 p95 2.818
+  50s Indian  n  20  translation px median 1.316 p95 2.844  |rotation| deg median 0.943 p95 1.532  |scale| % median 1.143 p95 3.631
+  50s White   n  20  translation px median 0.911 p95 1.667  |rotation| deg median 0.263 p95 1.517  |scale| % median 0.576 p95 2.238
+  60s White   n  19  translation px median 0.924 p95 1.656  |rotation| deg median 0.588 p95 1.664  |scale| % median 0.983 p95 2.284
+  70s White   n  19  translation px median 1.010 p95 3.177  |rotation| deg median 0.437 p95 1.524  |scale| % median 0.909 p95 2.476
+  80s White   n  17  translation px median 1.839 p95 2.835  |rotation| deg median 0.727 p95 2.966  |scale| % median 1.100 p95 7.000
+
+MiVOLO age difference (ours - official) by race (reported only):
+  White   n 133  mean |diff| 0.701  mean signed +0.181
+  Black   n  70  mean |diff| 0.626  mean signed -0.025
+  Asian   n  40  mean |diff| 0.785  mean signed +0.273
+  Indian  n  79  mean |diff| 0.968  mean signed +0.142
+  Others  n  28  mean |diff| 0.798  mean signed -0.059
+
+MiVOLO age difference by decade x race (reported only):
+  20s Asian   n  20  mean |diff| 0.824  mean signed +0.393
+  20s Black   n  20  mean |diff| 0.573  mean signed -0.079
+  20s Indian  n  20  mean |diff| 0.697  mean signed +0.264
+  20s Others  n  20  mean |diff| 0.873  mean signed -0.188
+  20s White   n  18  mean |diff| 0.522  mean signed +0.113
+  30s Asian   n  20  mean |diff| 0.746  mean signed +0.153
+  30s Black   n  19  mean |diff| 0.577  mean signed +0.040
+  30s Indian  n  19  mean |diff| 0.903  mean signed +0.063
+  30s Others  n   8  mean |diff| 0.610  mean signed +0.263
+  30s White   n  20  mean |diff| 0.707  mean signed +0.003
+  40s Black   n  20  mean |diff| 0.590  mean signed -0.011
+  40s Indian  n  20  mean |diff| 0.798  mean signed +0.070
+  40s White   n  20  mean |diff| 0.509  mean signed -0.011
+  50s Black   n  11  mean |diff| 0.874  mean signed -0.066
+  50s Indian  n  20  mean |diff| 1.472  mean signed +0.167
+  50s White   n  20  mean |diff| 0.483  mean signed -0.232
+  60s White   n  19  mean |diff| 1.061  mean signed +0.824
+  70s White   n  19  mean |diff| 0.835  mean signed +0.101
+  80s White   n  17  mean |diff| 0.817  mean signed +0.541
+wrote /Users/m2nwo079/Desktop/browser-face-aging/eval/results/alignment/alignment_check_6-3_seed1.csv
+```
+
+칸 범위의 한계:
+- val 분할에는 33칸이 있지만 판정 표본에는 19칸만 들어갔다. 비어 있는 14칸: 40대 Asian, 40대 Others, 50대 Asian, 50대 Others, 60대 Asian, 60대 Black, 60대 Indian, 60대 Others, 70대 Asian, 70대 Black, 70대 Indian, 80대 Asian, 80대 Black, 80대 Indian.
+- 원인: 이 14칸의 val 이미지는 모두 20장 이하라 시드 0 표본에 전부 들어갔다. 시드 0 파일을 빼기로 했으므로(6-3-7) val에서 이 칸에 남는 이미지가 없다. 결정 당시 이 결과를 확인하지 않았다.
+- 따라서 6-5-5에서 기대한 "고령 비백인 칸의 첫 확인"은 이루어지지 않았다. 이 칸들은 train 개발(6-3-8)에서도, val 시드 1 판정에서도 S3로 측정되지 않았다. 이 칸들에서 S3가 측정된 적은 없다. 시드 0 표본에서 측정한 것은 S0(두 눈) 파이프라인이다.
+- 보고용 칸별 값에서 6-3-1 한계를 넘은 값(판정 기준 아님): 40대 Black의 이동 p95 6.275px(한계 5.0), 크기 p95 6.315%(한계 5.0), 80대 White의 크기 p95 7.000%(한계 5.0), 20대 White의 회전 p95 3.145°(한계 3.0). 모든 칸의 중앙값은 한계 안이다. 칸당 20장 이하라 p95는 상위 한두 장으로 정해진다.
+- 인종별 MiVOLO 나이 차이는 모두 1.0년 아래다(Indian 0.968년이 가장 크다). train 시드 12에서 1.059년이던 Black은 0.626년이다. 칸별로는 50대 Indian 1.472년, 60대 White 1.061년이 1.0년을 넘었다.
