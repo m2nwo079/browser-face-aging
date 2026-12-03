@@ -10,6 +10,8 @@ Modes:
               Near duplicates are not counted until the band rule is set (7-4).
   --band-rest the 0.8-0.9 cross-split pairs not in the band sample, for full labeling (7-7),
               written to eval/results/duplicates/band_08_09_rest/ (not committed).
+  --pixel     image-level same-photo measure (7-8) on the labeled 0.7-0.9 pairs: score
+              distributions per label and their overlap. No threshold is chosen here.
   --impostor  recompute the impostor baseline (4-7-5) from the cached embeddings, excluding
               the review pairs labeled same photo or same person (7-6). Unsure pairs are
               kept and counted separately. First checks that the cached embeddings reproduce
@@ -20,6 +22,7 @@ Usage:
   .venv/bin/python eval/duplicate_followup.py --counts
   .venv/bin/python eval/duplicate_followup.py --impostor
   .venv/bin/python eval/duplicate_followup.py --band-rest
+  .venv/bin/python eval/duplicate_followup.py --pixel
 """
 
 import argparse
@@ -150,6 +153,84 @@ def band_rest():
     print(f"0.8-0.9 cross-split pairs not in the band sample: {len(rest)} -> {out / 'band_08_09_rest.csv'}")
 
 
+def gray(path):
+    from PIL import Image
+
+    return np.asarray(Image.open(path).convert("L"), dtype=np.float64)
+
+
+def ncc_score(file_a, file_b):
+    """Max over (as is, mirrored) of the normalized cross-correlation of the central 75 percent
+    of 64 px grayscale chips after a light blur (7-8)."""
+    import cv2
+
+    def prep(g):
+        g = cv2.resize(g, (64, 64), interpolation=cv2.INTER_AREA)
+        g = cv2.GaussianBlur(g, (5, 5), 1.0)
+        return g[8:56, 8:56]
+
+    a, b = prep(gray(dc.DATA_DIR / file_a)), prep(gray(dc.DATA_DIR / file_b))
+
+    def ncc(x, y):
+        x, y = x - x.mean(), y - y.mean()
+        return float((x * y).sum() / np.sqrt((x * x).sum() * (y * y).sum()))
+
+    return max(ncc(a, b), ncc(a, b[:, ::-1]))
+
+
+def ssim_score(file_a, file_b):
+    a, b = dr.load_rgb(dc.DATA_DIR / file_a), dr.load_rgb(dc.DATA_DIR / file_b)
+    return max(dr.ssim128(a, b), dr.ssim128(a, np.ascontiguousarray(b[:, ::-1])))
+
+
+def auc(pos, neg):
+    """P(score of a same-photo pair > score of a same-person pair), ties count half."""
+    pos, neg = np.asarray(pos), np.asarray(neg)
+    return float(((pos[:, None] > neg[None, :]).sum() + 0.5 * (pos[:, None] == neg[None, :]).sum()) / (len(pos) * len(neg)))
+
+
+def pixel():
+    pairs = []
+    for path in (dc.OUT / "band_review" / "band_review.csv", dc.OUT / "band_08_09_rest" / "band_08_09_rest.csv"):
+        with open(path) as f:
+            rows = list(csv.DictReader(f))
+        col = [k for k in rows[0] if k.startswith("label")][0]
+        pairs += [(r["file_a"], r["file_b"], float(r["cosine"]), r[col]) for r in rows if 0.7 <= float(r["cosine"]) < 0.9]
+    labels = ["same photo", "same person", "different person", "unsure"]
+    scored = [(fa, fb, c, lab, ncc_score(fa, fb), ssim_score(fa, fb)) for fa, fb, c, lab in pairs]
+    print(f"labeled pairs at cosine 0.7-0.9: {len(scored)}  " + ", ".join(f"{l} {sum(x[3] == l for x in scored)}" for l in labels))
+    for k, name in ((4, "NCC (proposed): 64 px gray, light blur, central 48x48, max with mirror"),
+                    (5, "SSIM 128 px gray (comparison), max with mirror")):
+        print(f"\n{name}")
+        print(f"  {'label':<18}{'n':>4}{'min':>8}{'p5':>8}{'median':>8}{'p95':>8}{'max':>8}")
+        by = {l: np.array([x[k] for x in scored if x[3] == l]) for l in labels}
+        for l in labels:
+            v = by[l]
+            if len(v):
+                print(f"  {l:<18}{len(v):>4}{v.min():>8.3f}{np.percentile(v, 5):>8.3f}{np.median(v):>8.3f}"
+                      f"{np.percentile(v, 95):>8.3f}{v.max():>8.3f}")
+        photo, person = by["same photo"], by["same person"]
+        print(f"  AUC same photo vs same person: {auc(photo, person):.3f}")
+        print(f"  same-photo pairs at or below the highest same-person score ({person.max():.3f}): {(photo <= person.max()).sum()} of {len(photo)}")
+        print(f"  same-person pairs at or above the lowest same-photo score ({photo.min():.3f}): {(person >= photo.min()).sum()} of {len(person)}")
+        edges = np.round(np.arange(0.0, 1.0001, 0.05), 2)
+        print("  histogram (lower bin edge: same photo / same person / different person)")
+        for lo in edges[:-1]:
+            hi = lo + 0.05
+            cnt = [int(((by[l] >= lo) & ((by[l] < hi) if hi < 1.0 else (by[l] <= 1.0))).sum()) for l in labels[:3]]
+            if any(cnt):
+                print(f"    {lo:.2f}  {cnt[0]:>3} / {cnt[1]:>3} / {cnt[2]:>3}")
+        below = sum(int((by[l] < 0).sum()) for l in labels[:3])
+        if below:
+            print(f"    below 0: {below}")
+    with open(dc.OUT / "pixel_check.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["file_a", "file_b", "cosine", "label", "ncc", "ssim128"])
+        for fa, fb, c, lab, n, ss in scored:
+            w.writerow([fa, fb, f"{c:.4f}", lab, f"{n:.4f}", f"{ss:.4f}"])
+    print(f"\nwrote {dc.OUT / 'pixel_check.csv'}")
+
+
 def impostor():
     rows = load_rows()
     data = np.load(dc.OUT / "embeddings_det128.npz")
@@ -220,5 +301,15 @@ if __name__ == "__main__":
     g.add_argument("--counts", action="store_true")
     g.add_argument("--impostor", action="store_true")
     g.add_argument("--band-rest", action="store_true")
+    g.add_argument("--pixel", action="store_true")
     a = p.parse_args()
-    bands() if a.bands else counts() if a.counts else band_rest() if a.band_rest else impostor()
+    if a.bands:
+        bands()
+    elif a.counts:
+        counts()
+    elif a.band_rest:
+        band_rest()
+    elif a.pixel:
+        pixel()
+    else:
+        impostor()
