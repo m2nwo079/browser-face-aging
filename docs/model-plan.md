@@ -1840,4 +1840,49 @@ Kaggle 한도 (제3자 자료 기준, Kaggle 공식 문서에서 확인하지 �
   - 0.5는 결과를 보기 전에 정한 값이며, 승인 전에 기획 담당자가 바꿀 수 있다.
 - 관문을 통과한 후보가 없으면 고르지 않고 보고한 뒤 멈춘다. 어떤 관문도 완화하지 않는다(기획 담당자 결정).
 - 고른 체크포인트만 전체 val 주 평가 집합과 엄격 부분집합으로 다시 평가해 보고한다. 선택에 쓴 표본이 이 집합의 일부라 약간의 선택 편향이 있다는 점도 함께 적는다.
-- 5%, 0.01, `--limit 10`은 승인되었다(2026-12-03). 기울기 비율 관문 0.5는 제안 상태다.
+- 5%, 0.01, `--limit 10`, 기울기 비율 관문 0.5는 승인되었다(2026-12-03).
+- 일반 cGAN 베이스라인 전용 예외(2026-12-03, 기획 담당자, 학습 전 고정): 모든 관문을 통과한 체크포인트가 없으면, 평가한 모든 체크포인트 중에서 같은 순위 규칙(ρ 중앙값, 0.01 이내면 신원 유사도)으로 하나를 고른다. 이 체크포인트는 모든 보고에 "gate-failing baseline"으로 표시한다.
+  - 이유: 일반 cGAN은 이후 모델과 비교하기 위한 기준점이라, 약하더라도 체크포인트가 하나 있어야 한다.
+  - CAAE와 HRFAE 방식 모델에는 이 예외를 적용하지 않는다. 그 모델들은 관문을 통과하지 못하면 보고하고 멈춘다.
+
+### 8-5. 학습 준비 (2026-12-03, 학습은 아직 하지 않음)
+
+학습 스크립트 (`ml/cgan.py`):
+- `--flip`: 좌우 반전, 확률 0.5. 학습 스크립트 안에서만 적용하므로 val·test·평가에는 쓰지 않는다.
+- 이어 학습: 체크포인트 `step_XXXXXX.pt`에 G, D, 두 옵티마이저 상태, 스텝, 인자, 버전(Python, torch, torchvision, CUDA, cuDNN, GPU, 커밋)을 담는다. `--resume`은 출력 폴더의 마지막 체크포인트에서 이어 간다.
+  - 에폭마다의 순서, 목표 나이, 반전 여부는 에폭·스텝 번호로 시드를 정한 생성기에서 뽑는다. 그래서 이어 간 실행도 같은 데이터 순서를 본다.
+  - 버전 값은 모두 문자열로 저장해 `torch.load(weights_only=True)`로 읽힌다.
+- 그 밖의 인자: `--ckpt-every`, `--out-dir`, `--data-dir`, `--workers`, `--log-every`(스텝당 평균 시간 출력), `--commit`.
+- 로컬 확인(손실은 해석하지 않음):
+  - 배치 4, 반전 켬. 처음부터 6스텝 돈 결과와, 3스텝 체크포인트에서 이어 6스텝까지 돈 결과의 G 가중치 최대 차이가 MPS와 CPU 모두 0이었다.
+  - 새 형식 체크포인트로 `ml/export_onnx.py`가 통과했다(연산자 검사 통과, FP32 최대 차이 4.30e-06).
+
+데이터 묶음 (`.venv/bin/python ml/pack_kaggle_dataset.py`):
+- `ml/outputs/kaggle_dataset/utkface-split.zip`(커밋 제외, 101.6MB). 내용은 `UTKFace/` 18,943장, `utkface_split.csv`, `utkface_manifest.csv`다.
+- 압축 전에 각 파일이 manifest와 같은지 확인한다. 항목을 정렬하고, 다시 압축하지 않고, 시각을 고정해 두 번 만들어도 바이트 단위로 같다. SHA-256은 `e574312eb7debe98f16701e1bce99146f9d1d540adb3d4fbcd6daecf7c133f0e`다.
+
+노트북 (`ml/kaggle/cgan_baseline.ipynb`):
+1. 설정: `COMMIT`은 비워 두었다. 푸시한 커밋의 40자 해시를 넣어야 실행된다.
+2. 기본 환경의 버전 출력과 `nvidia-smi`.
+3. 고정 버전 torch(`torch==2.15.0`, `torchvision==0.29.2`)를 `/tmp`의 별도 폴더에 설치한다. CUDA 연산까지 되면 그것으로, 아니면 Kaggle 기본 버전으로 학습한다.
+4. 공개 저장소를 clone하고 `COMMIT`으로 체크아웃한 뒤 `rev-parse`로 대조한다.
+5. 데이터 검증. 하나라도 다르면 "Not training"으로 멈춘다.
+   - 분할 CSV와 manifest의 SHA-256(데이터셋 쪽과 저장소 쪽 모두)
+   - 18,943장 전부의 이름과 해시(빠진 파일, 남는 파일, 해시 불일치)
+   - 로더가 읽는 train 장수 14,642
+6. 500스텝 시간 측정. 측정한 스텝당 시간으로 `min(30000, 8시간 ÷ 스텝당 시간)`을 2,000 단위로 내린 값을 본 학습 스텝 수로 정한다. 출력은 해석하지 않는다.
+7. 본 학습. 배치 64, 반전, 2,000스텝마다 체크포인트, `--resume`. 로그는 `train.log`에 남긴다.
+8. 실행 기록 `run_record.json`: 커밋, 버전, 고정 버전 사용 여부, 데이터 해시, 스텝당 시간, 스텝 수, 체크포인트별 SHA-256.
+
+- 로컬 확인: Kaggle 경로만 임시 폴더로 바꿔 1, 2, 4, 5단계를 실행했다(설치 단계 제외, GPU 없음). 압축을 푼 데이터에서 모든 검증이 통과했고 train 14,642장을 읽었다. 이미지 한 장의 끝에 1바이트를 붙인 사본으로 다시 돌리자 "DATA VERIFICATION FAILED: ['hash 1']"로 멈췄다. 6~8단계는 CUDA가 없어 로컬에서 실행하지 않았다.
+
+기획 담당자 작업 순서 (Kaggle 화면 구성은 바뀔 수 있다. 아래는 2026-12-03 기준 일반적인 순서이며 화면에서 확인하지는 않았다):
+1. 이 브랜치의 커밋을 GitHub에 푸시한다. 노트북의 `COMMIT`에는 `ml/cgan.py`, 노트북, 목록 파일이 들어간 그 커밋의 40자 해시를 넣는다(`git rev-parse HEAD`).
+2. 로컬에서 `.venv/bin/python ml/pack_kaggle_dataset.py`를 실행한다. 출력된 SHA-256이 위 값과 같은지 본다.
+3. Kaggle에서 Datasets → New Dataset을 고르고 `utkface-split.zip`을 올린다. 제목은 예를 들어 `utkface-split`으로 하고, 공개 범위를 **Private**로 둔 채 만든다. Kaggle이 압축을 풀든 zip 그대로 두든 노트북이 둘 다 처리한다.
+4. Code → New Notebook → File → Import Notebook에서 `ml/kaggle/cgan_baseline.ipynb`를 가져온다.
+5. 노트북 오른쪽 패널에서 Add Input → Your Datasets로 3번 데이터셋을 붙인다. Accelerator는 GPU(T4)로, Internet은 On으로 둔다. 계정의 전화 인증이 필요할 수 있다(미확인).
+6. 첫 셀의 `COMMIT`에 1번 해시를 넣는다.
+7. Save Version → Save & Run All로 일괄 실행한다(세션 12시간 이내). 남은 GPU 할당량은 계정 설정에서 먼저 확인한다.
+8. 끝나면 Output에서 `cgan/` 폴더(체크포인트, `train.log`, `run_record.json`)를 내려받아 로컬 `ml/outputs/cgan_kaggle/`(커밋 제외)에 둔다. 다운로드 폴더에서 터미널 `mv`가 `Operation not permitted`로 실패하면 Finder로 옮긴다.
+- 내려받은 뒤의 로컬 확인(8-2)과 체크포인트 선택(8-4)은 그다음 단계다.
