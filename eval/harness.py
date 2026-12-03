@@ -42,6 +42,11 @@ Metrics:
 
 Evaluation models must differ from the training-loss models (CLAUDE.md).
 
+Evaluation sets (docs/model-plan.md 7-10): the main set (the split minus confirmed duplicates of
+train images, eval/lists/main_exclusions.csv) is evaluated by default; every table is also printed
+for the strict diagnostic subset (eval/lists/strict_exclusions.csv), followed by a main vs strict
+summary per race. The difference measures the effect of remaining train leakage.
+
 Model comparisons use COMPARE_FRAMES frames; any other --frames value is marked not comparable.
 Cells and races with fewer than MIN_N images print n only, without summaries.
 
@@ -72,6 +77,8 @@ OUT_DIR = ROOT / "eval/results"
 # One 8-bit pixel level in the [-1, 1] range. Below this, frames look identical.
 EPS = 2 / 255
 ACCEPTANCE_CSV = OUT_DIR / "mivolo_acceptance_val.csv"
+# Exclusion lists built by eval/build_lists.py (docs/model-plan.md 7-10, 7-11).
+LISTS = ROOT / "eval/lists"
 # Fixed frame count for model comparison (4-6-3).
 COMPARE_FRAMES = 15
 # Minimum images for a cell or race summary (4-6-3).
@@ -140,6 +147,11 @@ def evaluator_bias_by_decade():
     return {d: (float(np.mean(v)), len(v)) for d, v in by.items()}
 
 
+def read_list(path, subset):
+    with open(path) as f:
+        return {r["file"] for r in csv.DictReader(f) if r["split"] == subset}
+
+
 def flags(decade, race):
     out = []
     if decade in AGE_LOW_CONF:
@@ -163,7 +175,9 @@ def main():
         print("WARNING: running on the TEST split. Use it for final reporting only, not for decisions.")
 
     sess = ort.InferenceSession(args.model, providers=["CPUExecutionProvider"])
-    ds = UTKFace(subset)
+    main_ex = read_list(LISTS / "main_exclusions.csv", subset)
+    strict_ex = read_list(LISTS / "strict_exclusions.csv", subset)
+    ds = UTKFace(subset, exclude=main_ex)
     ages = np.linspace(age_mod.AGE_MIN, age_mod.AGE_MAX, args.frames)
     targets = [np.array([age_mod.normalize(float(a))], dtype=np.float32) for a in ages]
     ref_slope, ref_n = reference_slope()
@@ -204,132 +218,160 @@ def main():
         w = csv.writer(f)
         w.writerow(["file", "decade", "race", "continuity_step", "continuity_jump", "total_change", "static",
                     "age_rho", "age_slope_ratio", "age_rank_failure", "age_mae", "age_bias",
-                    "id_input_detected", "id_sim_mean", "id_sim_min", "id_frames_undetected", "frames"])
-        w.writerows(rows)
+                    "id_input_detected", "id_sim_mean", "id_sim_min", "id_frames_undetected", "frames",
+                    "in_strict_subset"])
+        w.writerows([r + (r[0] not in strict_ex,) for r in rows])
     out_frames = OUT_DIR / f"{Path(args.model).stem}_{subset}_per_frame.csv"
     with open(out_frames, "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["file", "decade", "race", "target_age", "pred_age", "id_face_detected", "id_sim"])
         w.writerows(frame_rows)
 
-    def summary(vals):
-        v = np.array([r[3:7] for r in vals], dtype=float)
-        jumps = v[:, 1][~np.isnan(v[:, 1])]
-        jump = f"{np.median(jumps):8.2f}" if len(jumps) else f"{'nan':>8}"
-        return f"{len(v):>5}{v[:, 0].mean():>9.4f}{jump}{v[:, 2].mean():>9.4f}{int(v[:, 3].sum()):>8}"
+    def report(rows, frame_rows, title):
+        def summary(vals):
+            v = np.array([r[3:7] for r in vals], dtype=float)
+            jumps = v[:, 1][~np.isnan(v[:, 1])]
+            jump = f"{np.median(jumps):8.2f}" if len(jumps) else f"{'nan':>8}"
+            return f"{len(v):>5}{v[:, 0].mean():>9.4f}{jump}{v[:, 2].mean():>9.4f}{int(v[:, 3].sum()):>8}"
 
-    groups = defaultdict(list)
-    for r in rows:
-        groups[(r[1], RACES[r[2]])].append(r)
-    print(f"model {args.model}, split {subset}, {len(rows)} images, {args.frames} frames, seed {args.seed}")
-    print(f"{'decade':<7}{'race':<8}{'n':>5}{'step':>9}{'jump':>8}{'total':>9}{'static':>8}")
-    # Print every cell, including empty ones, so missing groups stay visible.
-    for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
+        groups = defaultdict(list)
+        for r in rows:
+            groups[(r[1], RACES[r[2]])].append(r)
+        print(f"\n===== {title} =====")
+        print(f"model {args.model}, split {subset}, {len(rows)} images, {args.frames} frames, seed {args.seed}")
+        print(f"{'decade':<7}{'race':<8}{'n':>5}{'step':>9}{'jump':>8}{'total':>9}{'static':>8}")
+        # Print every cell, including empty ones, so missing groups stay visible.
+        for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
+            for race in RACES:
+                vals = groups.get((decade, race))
+                if vals:
+                    print(f"{decade}s{'':<4}{race:<8}{summary(vals)}")
+                else:
+                    print(f"{decade}s{'':<4}{race:<8}{0:>5}  no data in {subset}")
+        print(f"{'all':<15}{summary(rows)}")
+
+        def rank_summary(vals):
+            if len(vals) < MIN_N:
+                return f"{len(vals):>5}  n < {MIN_N}, not summarized"
+            rho = np.array([r[7] for r in vals])
+            ratio = np.array([r[8] for r in vals])
+            fail = sum(r[9] for r in vals)
+            ok = rho[~np.isnan(rho)]
+            med = f"{np.median(ok):>8.3f}" if len(ok) else f"{'nan':>8}"
+            low = f"{(ok <= RHO_LOW).mean():>8.2f}" if len(ok) else f"{'nan':>8}"
+            return f"{len(vals):>5}{med}{low}{int(np.isnan(rho).sum()):>7}{fail:>6}{np.median(ratio):>8.3f}"
+
+        comparable = "comparable across models" if args.frames == COMPARE_FRAMES else f"NOT comparable (use {COMPARE_FRAMES})"
+        print(f"\nage rank (MiVOLO, UTKFace label reference): {args.frames} frames, {comparable}")
+        print(f"reference slope {ref_slope:.4f} (predicted on label age, {ref_n} val originals, {ACCEPTANCE_CSV.name})")
+        print(f"rho_low = share of defined rho <= {RHO_LOW}; undef = all predictions tied; fail = static or undef")
+        header = f"{'n':>5}{'rho_med':>8}{'rho_low':>8}{'undef':>7}{'fail':>6}{'ratio':>8}"
+        print(f"{'decade':<7}{'race':<8}{header}")
+        for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
+            for race in RACES:
+                vals = groups.get((decade, race), [])
+                print(f"{decade}s{'':<4}{race:<8}{rank_summary(vals)}{flags(decade, race)}")
+        print(f"\n{'race':<15}{header}")
         for race in RACES:
-            vals = groups.get((decade, race))
-            if vals:
-                print(f"{decade}s{'':<4}{race:<8}{summary(vals)}")
-            else:
-                print(f"{decade}s{'':<4}{race:<8}{0:>5}  no data in {subset}")
-    print(f"{'all':<15}{summary(rows)}")
+            vals = [r for r in rows if RACES[r[2]] == race]
+            note = "  (main audience, always reported separately)" if race == "Asian" else ""
+            print(f"{race:<15}{rank_summary(vals)}{note}")
+        print(f"{'all':<15}{rank_summary(rows)}")
 
-    def rank_summary(vals):
+        def error_summary(maes, biases):
+            if len(maes) < MIN_N:
+                return f"{len(maes):>5}  n < {MIN_N}, not summarized"
+            return f"{len(maes):>5}{np.mean(maes):>8.2f}{np.mean(biases):>+8.2f}"
+
+        print("\nage error (MiVOLO predicted - target, years; UTKFace label agreement, not true age accuracy)")
+        print("per input cell (n images; MAE and bias averaged over images, each over all frames)")
+        eheader = f"{'n':>5}{'MAE':>8}{'bias':>8}"
+        print(f"{'decade':<7}{'race':<8}{eheader}")
+        for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
+            for race in RACES:
+                vals = groups.get((decade, race), [])
+                print(f"{decade}s{'':<4}{race:<8}{error_summary([r[10] for r in vals], [r[11] for r in vals])}"
+                      f"{flags(decade, race)}")
+        print("\nper target-age decade (n images; frames whose target falls in the decade)")
+        print("eval_bias = evaluator bias on real val faces of that decade (acceptance run, n faces); "
+              "bias - eval_bias is reporting only")
+        eval_bias = evaluator_bias_by_decade()
+        print(f"{'target':<15}{eheader}{'eval_bias':>11}{'(n)':>6}{'bias-eval':>11}")
+        for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
+            by_image = defaultdict(list)
+            for f_, _, _, a, p_, *_ in frame_rows:
+                if decade <= a < decade + 10:
+                    by_image[f_].append(p_ - a)
+            errs = list(by_image.values())
+            mark = "  [age low confidence]" if decade in AGE_LOW_CONF else ""
+            eb, en = eval_bias.get(decade, (float("nan"), 0))
+            extra = ""
+            if len(errs) >= MIN_N:
+                extra = f"{eb:>+11.2f}{en:>6}{np.mean([np.mean(e) for e in errs]) - eb:>+11.2f}"
+            print(f"{decade}s{'':<12}{error_summary([np.abs(e).mean() for e in errs], [np.mean(e) for e in errs])}{extra}{mark}")
+        print(f"\n{'race':<15}{eheader}")
+        for race in RACES:
+            vals = [r for r in rows if RACES[r[2]] == race]
+            note = "  (main audience, always reported separately)" if race == "Asian" else ""
+            print(f"{race:<15}{error_summary([r[10] for r in vals], [r[11] for r in vals])}{note}")
+        print(f"{'all':<15}{error_summary([r[10] for r in rows], [r[11] for r in rows])}")
+
+        def id_summary(vals):
+            frames_total = sum(r[16] for r in vals)
+            fails = sum(r[15] for r in vals)
+            imgs_fail = sum(r[15] > 0 for r in vals)
+            in_undet = sum(not r[12] for r in vals)
+            counts = f"{len(vals):>5}{in_undet:>7}{fails:>6}/{frames_total:<6}{imgs_fail:>6}"
+            if len(vals) < MIN_N:
+                return f"{counts}  n < {MIN_N}, similarity not summarized"
+            mean_s = np.array([r[13] for r in vals])
+            min_s = np.array([r[14] for r in vals])
+            mean_s, min_s = mean_s[~np.isnan(mean_s)], min_s[~np.isnan(min_s)]
+            med = f"{np.median(mean_s):>9.3f}" if len(mean_s) else f"{'nan':>9}"
+            mmin = f"{np.median(min_s):>9.3f}" if len(min_s) else f"{'nan':>9}"
+            return f"{counts}{med}{mmin}"
+
+        print("\nidentity (ArcFace buffalo_l cosine, input face vs generated frame; compare models only within the same race)")
+        print("in_undet = input face not detected; fail = generated frames with no detected face / all frames;")
+        print("img_fail = images with at least one undetected frame; sim_med / min_med = median over images of the")
+        print("per-image mean / min similarity over detected frames. Counts are printed for every cell.")
+        iheader = f"{'n':>5}{'in_undet':>7}{'fail/frames':>13}{'img_fail':>6}{'sim_med':>9}{'min_med':>9}"
+        print(f"{'decade':<7}{'race':<8}{iheader}")
+        for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
+            for race in RACES:
+                vals = groups.get((decade, race), [])
+                print(f"{decade}s{'':<4}{race:<8}{id_summary(vals)}{flags(decade, race)}")
+        print(f"\n{'race':<15}{iheader}")
+        for race in RACES:
+            vals = [r for r in rows if RACES[r[2]] == race]
+            note = "  (main audience, always reported separately)" if race == "Asian" else ""
+            print(f"{race:<15}{id_summary(vals)}{note}")
+        print(f"{'all':<15}{id_summary(rows)}  (pooled across races: do not compare races)")
+
+    def key_metrics(vals):
+        """n, median rho, median slope ratio, mean age MAE, median identity similarity, undetected frames."""
         if len(vals) < MIN_N:
-            return f"{len(vals):>5}  n < {MIN_N}, not summarized"
+            return f"{len(vals):>5}  n < {MIN_N}{'':>27}{sum(r[15] for r in vals):>6}"
         rho = np.array([r[7] for r in vals])
-        ratio = np.array([r[8] for r in vals])
-        fail = sum(r[9] for r in vals)
-        ok = rho[~np.isnan(rho)]
-        med = f"{np.median(ok):>8.3f}" if len(ok) else f"{'nan':>8}"
-        low = f"{(ok <= RHO_LOW).mean():>8.2f}" if len(ok) else f"{'nan':>8}"
-        return f"{len(vals):>5}{med}{low}{int(np.isnan(rho).sum()):>7}{fail:>6}{np.median(ratio):>8.3f}"
+        rho = rho[~np.isnan(rho)]
+        sim = np.array([r[13] for r in vals])
+        sim = sim[~np.isnan(sim)]
+        return (f"{len(vals):>5}{(np.median(rho) if len(rho) else float('nan')):>8.3f}"
+                f"{np.median([r[8] for r in vals]):>8.3f}{np.mean([r[10] for r in vals]):>8.2f}"
+                f"{(np.median(sim) if len(sim) else float('nan')):>8.3f}{sum(r[15] for r in vals):>6}")
 
-    comparable = "comparable across models" if args.frames == COMPARE_FRAMES else f"NOT comparable (use {COMPARE_FRAMES})"
-    print(f"\nage rank (MiVOLO, UTKFace label reference): {args.frames} frames, {comparable}")
-    print(f"reference slope {ref_slope:.4f} (predicted on label age, {ref_n} val originals, {ACCEPTANCE_CSV.name})")
-    print(f"rho_low = share of defined rho <= {RHO_LOW}; undef = all predictions tied; fail = static or undef")
-    header = f"{'n':>5}{'rho_med':>8}{'rho_low':>8}{'undef':>7}{'fail':>6}{'ratio':>8}"
-    print(f"{'decade':<7}{'race':<8}{header}")
-    for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
-        for race in RACES:
-            vals = groups.get((decade, race), [])
-            print(f"{decade}s{'':<4}{race:<8}{rank_summary(vals)}{flags(decade, race)}")
-    print(f"\n{'race':<15}{header}")
-    for race in RACES:
-        vals = [r for r in rows if RACES[r[2]] == race]
-        note = "  (main audience, always reported separately)" if race == "Asian" else ""
-        print(f"{race:<15}{rank_summary(vals)}{note}")
-    print(f"{'all':<15}{rank_summary(rows)}")
-
-    def error_summary(maes, biases):
-        if len(maes) < MIN_N:
-            return f"{len(maes):>5}  n < {MIN_N}, not summarized"
-        return f"{len(maes):>5}{np.mean(maes):>8.2f}{np.mean(biases):>+8.2f}"
-
-    print("\nage error (MiVOLO predicted - target, years; UTKFace label agreement, not true age accuracy)")
-    print("per input cell (n images; MAE and bias averaged over images, each over all frames)")
-    eheader = f"{'n':>5}{'MAE':>8}{'bias':>8}"
-    print(f"{'decade':<7}{'race':<8}{eheader}")
-    for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
-        for race in RACES:
-            vals = groups.get((decade, race), [])
-            print(f"{decade}s{'':<4}{race:<8}{error_summary([r[10] for r in vals], [r[11] for r in vals])}"
-                  f"{flags(decade, race)}")
-    print("\nper target-age decade (n images; frames whose target falls in the decade)")
-    print("eval_bias = evaluator bias on real val faces of that decade (acceptance run, n faces); "
-          "bias - eval_bias is reporting only")
-    eval_bias = evaluator_bias_by_decade()
-    print(f"{'target':<15}{eheader}{'eval_bias':>11}{'(n)':>6}{'bias-eval':>11}")
-    for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
-        by_image = defaultdict(list)
-        for f_, _, _, a, p_, *_ in frame_rows:
-            if decade <= a < decade + 10:
-                by_image[f_].append(p_ - a)
-        errs = list(by_image.values())
-        mark = "  [age low confidence]" if decade in AGE_LOW_CONF else ""
-        eb, en = eval_bias.get(decade, (float("nan"), 0))
-        extra = ""
-        if len(errs) >= MIN_N:
-            extra = f"{eb:>+11.2f}{en:>6}{np.mean([np.mean(e) for e in errs]) - eb:>+11.2f}"
-        print(f"{decade}s{'':<12}{error_summary([np.abs(e).mean() for e in errs], [np.mean(e) for e in errs])}{extra}{mark}")
-    print(f"\n{'race':<15}{eheader}")
-    for race in RACES:
-        vals = [r for r in rows if RACES[r[2]] == race]
-        note = "  (main audience, always reported separately)" if race == "Asian" else ""
-        print(f"{race:<15}{error_summary([r[10] for r in vals], [r[11] for r in vals])}{note}")
-    print(f"{'all':<15}{error_summary([r[10] for r in rows], [r[11] for r in rows])}")
-
-    def id_summary(vals):
-        frames_total = sum(r[16] for r in vals)
-        fails = sum(r[15] for r in vals)
-        imgs_fail = sum(r[15] > 0 for r in vals)
-        in_undet = sum(not r[12] for r in vals)
-        counts = f"{len(vals):>5}{in_undet:>7}{fails:>6}/{frames_total:<6}{imgs_fail:>6}"
-        if len(vals) < MIN_N:
-            return f"{counts}  n < {MIN_N}, similarity not summarized"
-        mean_s = np.array([r[13] for r in vals])
-        min_s = np.array([r[14] for r in vals])
-        mean_s, min_s = mean_s[~np.isnan(mean_s)], min_s[~np.isnan(min_s)]
-        med = f"{np.median(mean_s):>9.3f}" if len(mean_s) else f"{'nan':>9}"
-        mmin = f"{np.median(min_s):>9.3f}" if len(min_s) else f"{'nan':>9}"
-        return f"{counts}{med}{mmin}"
-
-    print("\nidentity (ArcFace buffalo_l cosine, input face vs generated frame; compare models only within the same race)")
-    print("in_undet = input face not detected; fail = generated frames with no detected face / all frames;")
-    print("img_fail = images with at least one undetected frame; sim_med / min_med = median over images of the")
-    print("per-image mean / min similarity over detected frames. Counts are printed for every cell.")
-    iheader = f"{'n':>5}{'in_undet':>7}{'fail/frames':>13}{'img_fail':>6}{'sim_med':>9}{'min_med':>9}"
-    print(f"{'decade':<7}{'race':<8}{iheader}")
-    for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
-        for race in RACES:
-            vals = groups.get((decade, race), [])
-            print(f"{decade}s{'':<4}{race:<8}{id_summary(vals)}{flags(decade, race)}")
-    print(f"\n{'race':<15}{iheader}")
-    for race in RACES:
-        vals = [r for r in rows if RACES[r[2]] == race]
-        note = "  (main audience, always reported separately)" if race == "Asian" else ""
-        print(f"{race:<15}{id_summary(vals)}{note}")
-    print(f"{'all':<15}{id_summary(rows)}  (pooled across races: do not compare races)")
+    strict_rows = [r for r in rows if r[0] not in strict_ex]
+    strict_frames = [f_ for f_ in frame_rows if f_[0] not in strict_ex]
+    report(rows, frame_rows, f"MAIN SET: {subset} minus {len(main_ex)} confirmed train duplicates (eval/lists/main_exclusions.csv)")
+    report(strict_rows, strict_frames, f"STRICT SUBSET: main set minus {len(strict_ex - main_ex)} more images (eval/lists/strict_exclusions.csv)")
+    print("\n===== MAIN vs STRICT, key metrics per race (compare models only within a race) =====")
+    kh = f"{'n':>5}{'rho':>8}{'ratio':>8}{'MAE':>8}{'id_sim':>8}{'undet':>6}"
+    print(f"{'race':<9}{'main ' + kh:>44}   |{'strict ' + kh:>44}")
+    for race in RACES + ["all"]:
+        m = [r for r in rows if race == "all" or RACES[r[2]] == race]
+        t = [r for r in strict_rows if race == "all" or RACES[r[2]] == race]
+        note = "  (main audience)" if race == "Asian" else ""
+        print(f"{race:<9}{key_metrics(m):>44}   |{key_metrics(t):>44}{note}")
     print(f"wrote {out}")
     print(f"wrote {out_frames}")
 
