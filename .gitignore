@@ -64,7 +64,9 @@ wandb/
 mlruns/
 ml/runs/
 ml/logs/
-ml/outputs/
+ml/outputs/*
+# The frozen split and its file hash manifest are tracked (names, labels, hashes only; no images).
+!ml/outputs/split/
 eval/results/
 
 # Face images from local testing (never commit real faces)
