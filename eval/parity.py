@@ -4,10 +4,13 @@ Steps:
   1. --export   pick the 6-5 sample (val, seed 3, 30 originals, disjoint from the
                 6-3 sample) and write them as lossless PNG plus a manifest to
                 eval/results/parity/inputs/. Images stay local and are never committed.
-  2. --python   run eval/align.py on those PNGs -> eval/results/parity/python.npz
-  3. Open eval/parity/index.html in each browser, run CPU and GPU, save the JSON
+  2. --python   run eval/align.py on those PNGs -> eval/results/parity/python_<fit>.npz
+  3. Open eval/parity/index.html in each browser, run it (CPU delegate), save the JSON
      files it downloads into eval/results/parity/ as browser_*.json
-  4. --compare  compare every browser_*.json with python.npz against the 6-5 criteria.
+  4. --compare  compare every browser_*.json made with the current pipeline (meta.pipeline
+                == fit_name in align_config.json) with python_<fit>.npz against the 6-5
+                criteria. Files from other pipelines are listed and skipped.
+                Landmark criterion points are the points used for alignment (fit_regions).
 
 Usage: .venv/bin/python eval/parity.py --export | --python | --compare
 """
@@ -31,7 +34,8 @@ N, SEED = 30, 3
 # 6-5 criteria (proposal): landmark diff / IOD median <= 0.5 %, max <= 2 %;
 # crop mean abs pixel diff median <= 1 (one 8-bit level).
 LM_MEDIAN, LM_MAX, CROP_MEDIAN = 0.005, 0.02, 1.0
-EYE_IDX = align.CONFIG["eye_left_indices"] + align.CONFIG["eye_right_indices"]
+FIT = align.CONFIG["fit_name"]
+PY_NPZ = OUT / f"python_{FIT}.npz"
 
 
 def export():
@@ -61,16 +65,22 @@ def run_python():
         names.append(m["input"])
         crops.append(crop if crop is not None else np.zeros((200, 200, 3), np.uint8))
         points.append(pts if pts is not None else np.full((478, 2), np.nan))
-    np.savez(OUT / "python.npz", names=names, crops=np.stack(crops), points=np.stack(points))
-    print(f"python: {sum(not np.isnan(p).any() for p in points)} of {len(names)} faces -> {OUT / 'python.npz'}")
+    np.savez(PY_NPZ, names=names, crops=np.stack(crops), points=np.stack(points))
+    print(f"python ({FIT}): {sum(not np.isnan(p).any() for p in points)} of {len(names)} faces -> {PY_NPZ}")
 
 
 def compare():
-    py = np.load(OUT / "python.npz")
+    py = np.load(PY_NPZ)
     index = {n: i for i, n in enumerate(py["names"])}
     for path in sorted(OUT.glob("browser_*.json")):
         data = json.loads(path.read_text())
         meta = data["meta"]
+        if meta.get("pipeline") != FIT:
+            print(f"\n{path.name}: skipped, pipeline {meta.get('pipeline', 'S0 (two eyes, before 6-3-8)')} != current {FIT}")
+            continue
+        if not meta.get("templateHashOk"):
+            print(f"\n{path.name}: skipped, template hash mismatch")
+            continue
         print(f"\n{path.name}: delegate {meta['delegate']}, tasks-vision {meta['tasksVision']}, model hash ok {meta['modelHashOk']}")
         print(f"  {meta['userAgent']}")
         lm_eye, lm_all, crop_mad, missing = [], [], [], 0
@@ -84,7 +94,7 @@ def compare():
             left, right = align.eye_centers(p)
             iod = np.linalg.norm(right - left)
             d = np.linalg.norm(b - p, axis=1) / iod
-            lm_eye.append(d[EYE_IDX].max())
+            lm_eye.append(d[align.FIT_IDX].max())
             lm_all.append(np.median(d))
             crop = np.frombuffer(base64.b64decode(img["crop"]), np.uint8).reshape(200, 200, 3)
             crop_mad.append(np.abs(crop.astype(int) - py["crops"][i].astype(int)).mean())
@@ -94,7 +104,7 @@ def compare():
         lm_eye, crop_mad = np.array(lm_eye), np.array(crop_mad)
         ok = np.median(lm_eye) <= LM_MEDIAN and lm_eye.max() <= LM_MAX and np.median(crop_mad) <= CROP_MEDIAN
         print(f"  compared {len(lm_eye)}, missing on either side {missing}")
-        print(f"  eye-corner landmark diff / IOD: median {np.median(lm_eye) * 100:.3f} % (<= {LM_MEDIAN * 100}), max {lm_eye.max() * 100:.3f} % (<= {LM_MAX * 100})")
+        print(f"  fit-point landmark diff / IOD ({len(align.FIT_IDX)} points, max per image): median {np.median(lm_eye) * 100:.3f} % (<= {LM_MEDIAN * 100}), max {lm_eye.max() * 100:.3f} % (<= {LM_MAX * 100})")
         print(f"  all-landmark diff / IOD (median per image), median over images: {np.median(lm_all) * 100:.3f} % (reported only)")
         print(f"  crop mean abs pixel diff: median {np.median(crop_mad):.3f} (<= {CROP_MEDIAN}), max {crop_mad.max():.3f}")
         print(f"  RESULT: {'PASS' if ok else 'FAIL'}")

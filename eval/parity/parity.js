@@ -15,10 +15,23 @@ if (config.web_tasks_vision !== TASKS_VISION) {
 
 // Model file from the repository, checked against the pinned hash.
 const modelBytes = new Uint8Array(await (await fetch(`../../${config.model_file}`)).arrayBuffer());
-const digest = await crypto.subtle.digest("SHA-256", modelBytes);
-const modelSha = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+async function sha256Hex(bytes) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const modelSha = await sha256Hex(modelBytes);
 const modelHashOk = modelSha === config.model_sha256;
 log(`tasks-vision ${TASKS_VISION}, model sha256 ${modelHashOk ? "matches" : "MISMATCH " + modelSha}`);
+
+// Multi-point template, checked against the pinned hash.
+const templateBytes = new Uint8Array(await (await fetch(`../../${config.multipoint_template_file}`)).arrayBuffer());
+const templateSha = await sha256Hex(templateBytes);
+const templateHashOk = templateSha === config.multipoint_template_sha256;
+const template = JSON.parse(new TextDecoder().decode(templateBytes)).points;
+log(`fit ${config.fit_name}, template sha256 ${templateHashOk ? "matches" : "MISMATCH " + templateSha}`);
+// Same order and weights as FIT_IDX and FIT_WEIGHTS in eval/align.py.
+const fitIdx = config.fit_regions.flatMap((r) => r.indices);
+const fitWeights = config.fit_regions.flatMap((r) => r.indices.map(() => r.dlib_points / r.indices.length));
 const fileset = await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
 
 let inputs = null;
@@ -28,8 +41,7 @@ document.getElementById("folder").addEventListener("change", async (event) => {
   const manifest = JSON.parse(await files.get("manifest.json").text());
   inputs = manifest.map((m) => ({ name: m.input, file: files.get(m.input) }));
   log(`loaded ${inputs.length} images from the manifest`);
-  document.getElementById("run-cpu").disabled = !modelHashOk;
-  document.getElementById("run-gpu").disabled = !modelHashOk;
+  document.getElementById("run").disabled = !(modelHashOk && templateHashOk);
 });
 
 // Decode exactly, without color management, to match PIL's RGB.
@@ -41,24 +53,33 @@ async function decode(file) {
   return ctx.getImageData(0, 0, bitmap.width, bitmap.height, { colorSpace: "srgb" });
 }
 
-function meanPoint(points, idx) {
-  const x = idx.reduce((s, i) => s + points[i][0], 0) / idx.length;
-  const y = idx.reduce((s, i) => s + points[i][1], 0) / idx.length;
-  return [x, y];
-}
-
-// Same as similarity_from_eyes in eval/align.py (complex division).
-function similarityFromEyes(left, right) {
-  const [tlx, tly] = config.template_left_eye;
-  const [trx, try_] = config.template_right_eye;
-  const sx = right[0] - left[0], sy = right[1] - left[1];
-  const dx = trx - tlx, dy = try_ - tly;
-  const den = sx * sx + sy * sy;
-  const a = (dx * sx + dy * sy) / den;
-  const b = (dy * sx - dx * sy) / den;
-  const tx = tlx - (a * left[0] - b * left[1]);
-  const ty = tly - (b * left[0] + a * left[1]);
-  return [a, b, tx, ty];
+// Same as similarity_from_points in eval/align.py: weighted least squares fit of
+// template -> image (z = a + ib means [[a, -b], [b, a]]), inverted for the warp.
+// Returns [a, b, tx, ty] mapping the image to the chip.
+function similarityFromPoints(points, tmpl, idx, w) {
+  let sw = 0, msx = 0, msy = 0, mdx = 0, mdy = 0;
+  idx.forEach((i, k) => {
+    sw += w[k];
+    msx += w[k] * tmpl[i][0]; msy += w[k] * tmpl[i][1];
+    mdx += w[k] * points[i][0]; mdy += w[k] * points[i][1];
+  });
+  msx /= sw; msy /= sw; mdx /= sw; mdy /= sw;
+  // conj(s) * d summed, and |s|^2 summed, with s and d centered.
+  let num_re = 0, num_im = 0, den = 0;
+  idx.forEach((i, k) => {
+    const sx = tmpl[i][0] - msx, sy = tmpl[i][1] - msy;
+    const dx = points[i][0] - mdx, dy = points[i][1] - mdy;
+    num_re += w[k] * (sx * dx + sy * dy);
+    num_im += w[k] * (sx * dy - sy * dx);
+    den += w[k] * (sx * sx + sy * sy);
+  });
+  const zr = num_re / den, zi = num_im / den;
+  // image = z * chip + t
+  const tr = mdx - (zr * msx - zi * msy), ti = mdy - (zr * msy + zi * msx);
+  // inv = 1 / z, t' = -t * inv
+  const zz = zr * zr + zi * zi;
+  const ir = zr / zz, ii = -zi / zz;
+  return [ir, ii, -(tr * ir - ti * ii), -(tr * ii + ti * ir)];
 }
 
 // Same as warp in eval/align.py: bilinear, pixel centers at i + 0.5, black outside.
@@ -124,16 +145,14 @@ async function run(delegate) {
       continue;
     }
     const points = result.faceLandmarks[0].map((p) => [p.x * img.width, p.y * img.height]);
-    const left = meanPoint(points, config.eye_left_indices);
-    const right = meanPoint(points, config.eye_right_indices);
-    const crop = warp(img, ...similarityFromEyes(left, right), config.template_size);
+    const crop = warp(img, ...similarityFromPoints(points, template, fitIdx, fitWeights), config.template_size);
     images.push({ name, landmarks: points, crop: toBase64(crop) });
     log(`${name}: ok`);
   }
   landmarker.close();
   const payload = {
     meta: {
-      delegate, tasksVision: TASKS_VISION, modelSha, modelHashOk,
+      delegate, pipeline: config.fit_name, templateSha, templateHashOk, tasksVision: TASKS_VISION, modelSha, modelHashOk,
       userAgent: navigator.userAgent, ...gpuInfo(), date: new Date().toISOString(),
     },
     images,
@@ -141,10 +160,10 @@ async function run(delegate) {
   const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = `browser_${delegate.toLowerCase()}_${Date.now()}.json`;
+  link.download = `browser_${config.fit_name}_${delegate.toLowerCase()}_${Date.now()}.json`;
   link.click();
   log(`${delegate}: done, downloaded ${link.download}`);
 }
 
-document.getElementById("run-cpu").addEventListener("click", () => run("CPU"));
-document.getElementById("run-gpu").addEventListener("click", () => run("GPU"));
+// The landmarker is fixed to the configured delegate (CPU, docs/model-plan.md 6-5-3).
+document.getElementById("run").addEventListener("click", () => run(config.delegate));
