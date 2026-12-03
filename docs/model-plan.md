@@ -787,3 +787,50 @@ browser_safari_gpu.json: delegate GPU, tasks-vision 1.2.3, model hash ok True
 - 연령대 × 인종 칸별 잔여(이동, |회전|, |크기|)의 중앙값과 95 백분위수. train 개발 표본에는 고령 비백인 13칸이 비어 있어, 시드 1이 그 칸들을 처음 확인하는 자리다. 전체 중앙값이 나쁜 칸을 가릴 수 있다.
 - 인종별 MiVOLO 예측 나이 차이(절댓값 평균, 부호 있는 평균). train 시드 12에서 Black이 1.059년으로 1.0년을 넘었다.
 - 최종 판정 표본의 칸별 장수(6-3-7 결정).
+
+#### 6-5-6. S3 macOS 결과 (2026-12-03, 기준 그대로 판정)
+
+판정: **Chrome CPU, Safari CPU 모두 통과.** S3 파이프라인에서 Python의 6-3 측정을 브라우저 CPU 경로의 결과로 볼 수 있다(macOS 한정, iPhone은 HTTPS 배포 뒤 확인).
+
+브라우저는 결과 파일에 기록된 UA로 구분했다. 파일 이름은 바꾸지 않았다.
+
+| 파일 | 브라우저 (UA) |
+|---|---|
+| `browser_S3_cpu_1796260363209.json` | Chrome 158 (`AppleWebKit/537.36 ... Chrome/158.0.0.0`) |
+| `browser_S3_cpu_1796260380967.json` | Safari 27.2 (`AppleWebKit/605.1.15 ... Version/27.2 Safari/605.1.15`) |
+
+`.venv/bin/python eval/parity.py --compare` 출력(두 파일 같은 값):
+
+```
+  compared 30, missing on either side 0
+  fit-point landmark diff / IOD (78 points, max per image): median 0.003 % (<= 0.5), max 0.028 % (<= 2.0)
+  all-landmark diff / IOD (median per image), median over images: 0.001 % (reported only)
+  crop mean abs pixel diff: median 0.003 (<= 1.0), max 0.034
+  RESULT: PASS
+```
+
+- 두 파일 모두 `pipeline` S3, 템플릿 해시 일치, 모델 해시 일치, tasks-vision 1.2.3, delegate CPU다.
+- Chrome과 Safari의 결과는 서로 같다(랜드마크 최대 차이 0px, 크롭 30장 모두 같음). 6-5-2의 CPU 결과와 같은 양상이다.
+- 이전 S0 결과 파일 4개는 비교에서 건너뛰었다.
+
+### 6-6. val 시드 1 판정 (6-3 재판정, S3)
+
+#### 6-6-1. 실행 규칙 (2026-12-03, 기획 담당자, 시드 1 실행 전 기록)
+
+- 실행: `.venv/bin/python eval/alignment_check.py`(기본값이 val 시드 1, 시드 0 파일 제외). 스크립트를 커밋한 뒤에 실행한다.
+- 실행이 지표를 하나도 출력하기 전에 오류로 멈추면, 버그를 고치고 다시 실행해도 된다. 이때 오류 내용, 고친 내용, 다시 실행한 사실을 이 절에 기록한다.
+- 지표를 출력하기 전에 하는 수정은 실행을 멈추게 한 버그에만 한정한다. 파이프라인, 표본, 기준은 바꾸지 않는다.
+- 지표를 하나라도 출력한 뒤 멈추면, 고치지 않고 멈춰서 기획 담당자에게 보고한다.
+- 여기서 지표는 표본 장수와 제외 수가 아니라 6-3-1, 6-3-2, 6-3-3 값과 보고용 칸별·인종별 값을 말한다.
+
+#### 6-6-2. 판정 스크립트 검증 (2026-12-03, val 데이터 사용 안 함)
+
+- 방법: `alignment_check.py`에 `--train-seed12` 옵션을 넣어, 6-3-8 확인 표본(train 시드 12, 시드 10, 11과 겹치지 않음)에 그대로 실행했다. 기본값은 계속 val 시드 1(시드 0 파일 제외)이다.
+- 실행: `.venv/bin/python eval/alignment_check.py --train-seed12`. 결과는 `eval/results/alignment/alignment_check_train_seed12.csv`(커밋하지 않음)에 저장된다.
+- 결과: 6-3-8에 기록한 값과 모두 같다. 차이는 없다.
+  - 표본: 413장 추출, 407쌍 판정. 제외는 얼굴 미검출 5, 정합 실패 1.
+  - 이동 1.127 / 3.261px, 회전 0.514 / 2.140°, 크기 0.903 / 4.206%(중앙값 / p95).
+  - SSIM 347/407, 중앙값 0.9184, S_ref 중앙값 0.9848.
+  - MiVOLO 0.854 / +0.076년, 인종별 값(Black 1.059 등)도 같다.
+- 쌍 단위: 407쌍 모두 이동, 회전, 크기, SSIM, S_ref, 두 예측 나이가 `align_dev_confirm_seed12_S3.csv`와 저장 자릿수에서 같다.
+- 새로 추가한 보고(칸별 장수, 칸별 잔여, 인종별 나이 차이)도 이 실행에서 오류 없이 출력되었다.
