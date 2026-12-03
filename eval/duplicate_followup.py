@@ -8,10 +8,15 @@ Modes:
               eval/results/duplicates/band_review/ (not committed).
   --counts    how many exact duplicates each completed measurement included.
               Near duplicates are not counted until the band rule is set (7-4).
+  --impostor  recompute the impostor baseline (4-7-5) from the cached embeddings, excluding
+              the review pairs labeled same photo or same person (7-6). Unsure pairs are
+              kept and counted separately. First checks that the cached embeddings reproduce
+              eval/results/impostor_baseline/cells.csv exactly.
 
 Usage:
   .venv/bin/python eval/duplicate_followup.py --bands
   .venv/bin/python eval/duplicate_followup.py --counts
+  .venv/bin/python eval/duplicate_followup.py --impostor
 """
 
 import argparse
@@ -130,10 +135,74 @@ def counts():
     print("'w/ train dup' for train sets counts other train images with the same pixels.")
 
 
+def impostor():
+    rows = load_rows()
+    data = np.load(dc.OUT / "embeddings_det128.npz")
+    assert list(data["files"]) == [r["file"] for r in rows]
+    emb = {r["file"]: e for r, e in zip(rows, data["emb"])}
+    with open(dc.REVIEW_IMPOSTOR / "impostor_review.csv") as f:
+        review = list(csv.DictReader(f))
+    label_col = [k for k in review[0] if k.startswith("label")][0]
+    assert all(r[label_col] for r in review), "unlabeled impostor review pairs"
+    drop = {frozenset((r["file_a"], r["file_b"])) for r in review if r[label_col] in ("same photo", "same person")}
+    unsure = {frozenset((r["file_a"], r["file_b"])) for r in review if r[label_col] == "unsure"}
+    with open(dc.ROOT / "eval/results/impostor_baseline/cells.csv") as f:
+        old = {(int(r["decade"]), r["race"]): r for r in csv.DictReader(f)}
+
+    cells = defaultdict(list)
+    for r in rows:
+        if r["subset"] == "val" and not np.isnan(emb[r["file"]]).any():
+            cells[(int(r["age"]) // 10 * 10, dc.RACES[int(r["race"])])].append(r["file"])
+
+    def sims_for(files, skip):
+        e = np.stack([emb[f] for f in files])
+        e = e / np.linalg.norm(e, axis=1, keepdims=True)
+        out = []
+        for i, j in combinations(range(len(files)), 2):
+            if frozenset((files[i], files[j])) not in skip:
+                out.append(float(e[i] @ e[j]))
+        return np.array(out)
+
+    def fmt(s):
+        return (f"{len(s):>7}{np.median(s):>8.3f}{np.percentile(s, 95):>8.3f}{np.percentile(s, 99):>8.3f}"
+                f"{s.max():>8.3f}{int((s >= 0.5).sum()):>6}")
+
+    reproduced = True
+    print("impostor baseline: old (4-7-5) vs new (review pairs labeled same photo or same person removed)")
+    print(f"removed pairs {len(drop)}, unsure pairs kept {len(unsure)}; cells need >= 10 detected images")
+    print(f"{'decade':<7}{'race':<8}{'':>4}{'pairs':>7}{'median':>8}{'p95':>8}{'p99':>8}{'max':>8}{'high':>6}{'removed':>9}{'unsure':>8}")
+    pooled_old, pooled_new = defaultdict(list), defaultdict(list)
+    for key in sorted(cells):
+        files = sorted(cells[key])
+        if len(files) < 2:
+            continue
+        s_old, s_new = sims_for(files, set()), sims_for(files, drop)
+        pooled_old[key[1]].append(s_old)
+        pooled_new[key[1]].append(s_new)
+        if len(files) < 10:
+            continue
+        o = old[key]
+        same = (len(s_old) == int(o["pairs"]) and f"{np.median(s_old):.4f}" == o["median"]
+                and f"{np.percentile(s_old, 99):.4f}" == o["p99"] and f"{s_old.max():.4f}" == o["max"])
+        reproduced &= same
+        removed = len(s_old) - len(s_new)
+        n_unsure = sum(1 for p in unsure if set(p) <= set(files))
+        print(f"{key[0]}s{'':<4}{key[1]:<8}{'old':>4}{fmt(s_old)}")
+        print(f"{'':<15}{'new':>4}{fmt(s_new)}{removed:>9}{n_unsure:>8}")
+    print("\nper race, pooled over within-cell pairs")
+    for race in dc.RACES:
+        if pooled_old[race]:
+            note = "  (main audience)" if race == "Asian" else ""
+            print(f"{race:<15}{'old':>4}{fmt(np.concatenate(pooled_old[race]))}{note}")
+            print(f"{'':<15}{'new':>4}{fmt(np.concatenate(pooled_new[race]))}")
+    print(f"\ncached embeddings reproduce 4-7-5 cells.csv (pairs, median, p99, max): {reproduced}")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--bands", action="store_true")
     g.add_argument("--counts", action="store_true")
+    g.add_argument("--impostor", action="store_true")
     a = p.parse_args()
-    bands() if a.bands else counts()
+    bands() if a.bands else counts() if a.counts else impostor()
