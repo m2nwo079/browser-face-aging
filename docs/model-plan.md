@@ -1886,3 +1886,30 @@ Kaggle 한도 (제3자 자료 기준, Kaggle 공식 문서에서 확인하지 �
 7. Save Version → Save & Run All로 일괄 실행한다(세션 12시간 이내). 남은 GPU 할당량은 계정 설정에서 먼저 확인한다.
 8. 끝나면 Output에서 `cgan/` 폴더(체크포인트, `train.log`, `run_record.json`)를 내려받아 로컬 `ml/outputs/cgan_kaggle/`(커밋 제외)에 둔다. 다운로드 폴더에서 터미널 `mv`가 `Operation not permitted`로 실패하면 Finder로 옮긴다.
 - 내려받은 뒤의 로컬 확인(8-2)과 체크포인트 선택(8-4)은 그다음 단계다.
+
+### 8-6. Kaggle 실행 결과와 로컬 확인 (2026-12-03, 체크포인트 선택 전)
+
+실행 기록 (`ml/outputs/cgan_kaggle/cgan/run_record.json`, 커밋 제외):
+- 코드 커밋 `36ff981febb764a1f04352a2e2ef0f2c7a649745`(clone한 저장소의 `rev-parse`와 같음).
+- 버전: 고정 버전이 설치되고 GPU 확인을 통과해 학습에 쓰였다.
+  - Python 3.13.16, torch 2.15.0+cu132, torchvision 0.29.2+cu132, CUDA 13.2, cuDNN 92600, GPU Tesla T4, numpy 2.5.5, pillow 13.0.0
+- 데이터: 분할 CSV와 manifest 해시가 일치했고, train 14,642장을 읽었다.
+- 시간 측정: 500스텝, 스텝당 0.2827초. 규칙대로 계산하면 min(30000, 8시간 ÷ 0.2827초 ≈ 101,874스텝)이 2,000 단위로 30,000이다. 따라서 본 학습은 상한인 30,000스텝이다. 본 학습의 평균은 스텝당 0.2886초였고, 약 2.4시간이다(로그의 스텝당 시간으로 계산).
+- 완료: `train.log`(166줄)는 `step 30000`과 `saved .../step_030000.pt`로 끝난다. error, traceback, exception, warning이라는 단어는 없다. 체크포인트 15개(2,000스텝 간격)의 SHA-256이 실행 기록과 모두 같다. 손실 값은 해석하지 않는다.
+
+기획 담당자가 물은 두 가지:
+- GPU 한 장만 썼는가: 세션은 T4 두 장이었다.
+  - `ml/cgan.py`는 `torch.device("cuda")` 하나에 모델을 올리고 `DataParallel`이나 분산 학습을 쓰지 않는다. 따라서 코드상으로는 0번 GPU 하나만 쓴다.
+  - 학습 중의 GPU 사용량 기록(`nvidia-smi`)은 남지 않아 실행 중에 직접 확인하지는 못했다.
+- numpy: 고정 버전 환경의 numpy는 2.5.5이고, Kaggle 기본은 2.1.3이었다(기획 담당자 확인). 로컬 `.venv`도 numpy 2.5.5라 버전이 같다.
+  - 체크포인트에는 텐서와 문자열·숫자만 들어 있고 `weights_only=True`로 읽힌다. 따라서 numpy 버전은 불러오기에 영향을 주지 않는다.
+  - 내보내기는 로컬 numpy로 한다.
+  - 학습 쪽 Python은 3.13.16이고 로컬은 3.12.10이다. 불러오기는 이 차이와 관계없이 성공했다.
+
+8-2 로컬 확인 (마지막 체크포인트 `step_030000.pt`):
+- 고정 버전으로 불러오기: 통과. 로컬 torch 2.15.0, torchvision 0.29.2, CPU, `weights_only=True`.
+- ONNX 내보내기와 연산자 검사: 통과(`ml/outputs/onnx/cgan_kaggle_s030000.onnx`). PyTorch(CPU) 대비 최대 차이는 FP32 1.52e-05, FP16 6.24e-03이다. Reshape는 WebGPU 표에 GPU 커널이 없어 CPU에서 돈다는 경고가 나왔다(이전 smoke와 같음).
+- **Kaggle GPU 출력과 로컬 ONNX 출력의 차이: 확인할 수 없음.** 8-2는 val 주 평가 집합의 고정 표본 32장(시드 0)에서 이 차이를 재기로 했다. 그러나 노트북(`ml/kaggle/cgan_baseline.ipynb`)에 그 표본의 GPU 출력을 저장하는 단계를 넣지 않았다(구현 누락). 그래서 이 확인은 하지 않았고, 8-4 체크포인트 선택도 하지 않았다.
+- 결정 필요(선택지):
+  - A. Kaggle에서 짧은 추가 실행으로 체크포인트들의 GPU 출력을 표본 32장에 저장하고 내려받아 비교한다. 학습은 하지 않으므로 GPU 시간이 적게 든다(미측정).
+  - B. 로컬 PyTorch(CPU)와 ONNX의 비교(위의 1.52e-05)로 대신한다. GPU에서의 수치 차이는 확인하지 못한 채로 남는다.
