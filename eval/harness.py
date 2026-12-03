@@ -30,6 +30,8 @@ Metrics:
               marks), per target-age decade (with the evaluator's age low-confidence marks
               on 70s and 80s targets, 4-6-1), and per race. The evaluator reads old faces
               younger (4-6-1), so a negative bias at old targets is partly the evaluator.
+              The target-decade table also lists the evaluator's own bias on real val faces
+              of that decade (acceptance run) and bias minus that value (reporting only).
   identity    NOT MEASURED yet (needs the evaluation face recognition model).
 
 Evaluation models must differ from the training-loss models (CLAUDE.md).
@@ -119,6 +121,16 @@ def reference_slope():
     with open(ACCEPTANCE_CSV) as f:
         rows = list(csv.DictReader(f))
     return slope([r["age"] for r in rows], [r["pred"] for r in rows]), len(rows)
+
+
+def evaluator_bias_by_decade():
+    """Mean (predicted - label) of the evaluator on real val faces, per label decade (4-6-1)."""
+    with open(ACCEPTANCE_CSV) as f:
+        rows = list(csv.DictReader(f))
+    by = defaultdict(list)
+    for r in rows:
+        by[int(r["age"]) // 10 * 10].append(float(r["pred"]) - float(r["age"]))
+    return {d: (float(np.mean(v)), len(v)) for d, v in by.items()}
 
 
 def flags(decade, race):
@@ -245,7 +257,10 @@ def main():
             print(f"{decade}s{'':<4}{race:<8}{error_summary([r[10] for r in vals], [r[11] for r in vals])}"
                   f"{flags(decade, race)}")
     print("\nper target-age decade (n images; frames whose target falls in the decade)")
-    print(f"{'target':<15}{eheader}")
+    print("eval_bias = evaluator bias on real val faces of that decade (acceptance run, n faces); "
+          "bias - eval_bias is reporting only")
+    eval_bias = evaluator_bias_by_decade()
+    print(f"{'target':<15}{eheader}{'eval_bias':>11}{'(n)':>6}{'bias-eval':>11}")
     for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
         by_image = defaultdict(list)
         for f_, _, _, a, p_ in frame_rows:
@@ -253,7 +268,11 @@ def main():
                 by_image[f_].append(p_ - a)
         errs = list(by_image.values())
         mark = "  [age low confidence]" if decade in AGE_LOW_CONF else ""
-        print(f"{decade}s{'':<12}{error_summary([np.abs(e).mean() for e in errs], [np.mean(e) for e in errs])}{mark}")
+        eb, en = eval_bias.get(decade, (float("nan"), 0))
+        extra = ""
+        if len(errs) >= MIN_N:
+            extra = f"{eb:>+11.2f}{en:>6}{np.mean([np.mean(e) for e in errs]) - eb:>+11.2f}"
+        print(f"{decade}s{'':<12}{error_summary([np.abs(e).mean() for e in errs], [np.mean(e) for e in errs])}{extra}{mark}")
     print(f"\n{'race':<15}{eheader}")
     for race in RACES:
         vals = [r for r in rows if RACES[r[2]] == race]
