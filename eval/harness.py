@@ -32,7 +32,13 @@ Metrics:
               younger (4-6-1), so a negative bias at old targets is partly the evaluator.
               The target-decade table also lists the evaluator's own bias on real val faces
               of that decade (acceptance run) and bias minus that value (reporting only).
-  identity    NOT MEASURED yet (needs the evaluation face recognition model).
+  identity    (docs/model-plan.md 4-7) ArcFace buffalo_l through eval/arcface.py (onnxruntime,
+              parity-checked against insightface 2.1). Per frame: cosine similarity between
+              the input face and the generated face. Faces the detector cannot find are
+              counted as detection failures, never dropped: raw failure counts are printed
+              for every cell, even below MIN_N. Per image: mean and min similarity over the
+              detected frames. Compare identity scores between models only within the same
+              race (buffalo_l reports much lower accuracy on East Asian faces).
 
 Evaluation models must differ from the training-loss models (CLAUDE.md).
 
@@ -58,6 +64,7 @@ sys.path.insert(0, str(ROOT / "ml"))
 sys.path.insert(0, str(ROOT / "eval"))
 import age as age_mod  # noqa: E402
 from age_eval import MivoloAge  # noqa: E402
+from arcface import ArcFace, cosine, to_bgr_uint8  # noqa: E402
 from data import UTKFace  # noqa: E402
 
 RACES = ["White", "Black", "Asian", "Indian", "Others"]
@@ -161,6 +168,7 @@ def main():
     targets = [np.array([age_mod.normalize(float(a))], dtype=np.float32) for a in ages]
     ref_slope, ref_n = reference_slope()
     age_model = MivoloAge(device="mps" if torch.backends.mps.is_available() else "cpu")
+    face_model = ArcFace()
 
     rows, frame_rows = [], []
     for i in pick(ds, args.limit, args.seed):
@@ -175,21 +183,33 @@ def main():
         failure = static or np.isnan(rho)
         err = pred - ages
         decade = int(ds.rows[i]["age"]) // 10 * 10
+        ref_emb, _, _ = face_model.embed(to_bgr_uint8(x.numpy()))
+        sims, detected = [], []
+        for frame in frames:
+            emb, _, _ = face_model.embed(to_bgr_uint8(frame))
+            detected.append(emb is not None)
+            sims.append(cosine(ref_emb, emb) if emb is not None and ref_emb is not None else float("nan"))
+        sims = np.array(sims)
+        ok = sims[~np.isnan(sims)]
         rows.append((ds.rows[i]["file"], decade, race, step, jump, total, static,
-                     rho, ratio, failure, float(np.abs(err).mean()), float(err.mean())))
-        frame_rows += [(ds.rows[i]["file"], decade, race, float(a), float(p_)) for a, p_ in zip(ages, pred)]
+                     rho, ratio, failure, float(np.abs(err).mean()), float(err.mean()),
+                     ref_emb is not None, float(ok.mean()) if len(ok) else float("nan"),
+                     float(ok.min()) if len(ok) else float("nan"), int(len(frames) - sum(detected)), len(frames)))
+        frame_rows += [(ds.rows[i]["file"], decade, race, float(a), float(p_), bool(d_), float(s_))
+                       for a, p_, d_, s_ in zip(ages, pred, detected, sims)]
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / f"{Path(args.model).stem}_{subset}_per_image.csv"
     with open(out, "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["file", "decade", "race", "continuity_step", "continuity_jump", "total_change", "static",
-                    "age_rho", "age_slope_ratio", "age_rank_failure", "age_mae", "age_bias"])
+                    "age_rho", "age_slope_ratio", "age_rank_failure", "age_mae", "age_bias",
+                    "id_input_detected", "id_sim_mean", "id_sim_min", "id_frames_undetected", "frames"])
         w.writerows(rows)
     out_frames = OUT_DIR / f"{Path(args.model).stem}_{subset}_per_frame.csv"
     with open(out_frames, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["file", "decade", "race", "target_age", "pred_age"])
+        w.writerow(["file", "decade", "race", "target_age", "pred_age", "id_face_detected", "id_sim"])
         w.writerows(frame_rows)
 
     def summary(vals):
@@ -202,7 +222,6 @@ def main():
     for r in rows:
         groups[(r[1], RACES[r[2]])].append(r)
     print(f"model {args.model}, split {subset}, {len(rows)} images, {args.frames} frames, seed {args.seed}")
-    print("identity: NOT MEASURED")
     print(f"{'decade':<7}{'race':<8}{'n':>5}{'step':>9}{'jump':>8}{'total':>9}{'static':>8}")
     # Print every cell, including empty ones, so missing groups stay visible.
     for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
@@ -263,7 +282,7 @@ def main():
     print(f"{'target':<15}{eheader}{'eval_bias':>11}{'(n)':>6}{'bias-eval':>11}")
     for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
         by_image = defaultdict(list)
-        for f_, _, _, a, p_ in frame_rows:
+        for f_, _, _, a, p_, *_ in frame_rows:
             if decade <= a < decade + 10:
                 by_image[f_].append(p_ - a)
         errs = list(by_image.values())
@@ -279,6 +298,38 @@ def main():
         note = "  (main audience, always reported separately)" if race == "Asian" else ""
         print(f"{race:<15}{error_summary([r[10] for r in vals], [r[11] for r in vals])}{note}")
     print(f"{'all':<15}{error_summary([r[10] for r in rows], [r[11] for r in rows])}")
+
+    def id_summary(vals):
+        frames_total = sum(r[16] for r in vals)
+        fails = sum(r[15] for r in vals)
+        imgs_fail = sum(r[15] > 0 for r in vals)
+        in_undet = sum(not r[12] for r in vals)
+        counts = f"{len(vals):>5}{in_undet:>7}{fails:>6}/{frames_total:<6}{imgs_fail:>6}"
+        if len(vals) < MIN_N:
+            return f"{counts}  n < {MIN_N}, similarity not summarized"
+        mean_s = np.array([r[13] for r in vals])
+        min_s = np.array([r[14] for r in vals])
+        mean_s, min_s = mean_s[~np.isnan(mean_s)], min_s[~np.isnan(min_s)]
+        med = f"{np.median(mean_s):>9.3f}" if len(mean_s) else f"{'nan':>9}"
+        mmin = f"{np.median(min_s):>9.3f}" if len(min_s) else f"{'nan':>9}"
+        return f"{counts}{med}{mmin}"
+
+    print("\nidentity (ArcFace buffalo_l cosine, input face vs generated frame; compare models only within the same race)")
+    print("in_undet = input face not detected; fail = generated frames with no detected face / all frames;")
+    print("img_fail = images with at least one undetected frame; sim_med / min_med = median over images of the")
+    print("per-image mean / min similarity over detected frames. Counts are printed for every cell.")
+    iheader = f"{'n':>5}{'in_undet':>7}{'fail/frames':>13}{'img_fail':>6}{'sim_med':>9}{'min_med':>9}"
+    print(f"{'decade':<7}{'race':<8}{iheader}")
+    for decade in range(age_mod.AGE_MIN // 10 * 10, age_mod.AGE_MAX + 1, 10):
+        for race in RACES:
+            vals = groups.get((decade, race), [])
+            print(f"{decade}s{'':<4}{race:<8}{id_summary(vals)}{flags(decade, race)}")
+    print(f"\n{'race':<15}{iheader}")
+    for race in RACES:
+        vals = [r for r in rows if RACES[r[2]] == race]
+        note = "  (main audience, always reported separately)" if race == "Asian" else ""
+        print(f"{race:<15}{id_summary(vals)}{note}")
+    print(f"{'all':<15}{id_summary(rows)}  (pooled across races: do not compare races)")
     print(f"wrote {out}")
     print(f"wrote {out_frames}")
 
