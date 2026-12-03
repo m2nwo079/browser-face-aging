@@ -1,0 +1,562 @@
+split,file,in_main_exclusions,reasons,train_partner,partner_cosine
+test,20_0_2_20170117193519517.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,20_0_2_20170103234745028.jpg.chip.jpg,1.0000
+test,21_1_0_20170116214444473.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,21_1_0_20170116214441148.jpg.chip.jpg,0.7814
+test,21_1_0_20170117193630115.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,31_1_4_20170117203017127.jpg.chip.jpg,0.7119
+test,21_1_4_20161221193306453.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,21_1_4_20161221193302541.jpg.chip.jpg,0.7822
+test,21_1_4_20170103223208902.jpg.chip.jpg,1,cosine>=0.9;unlabeled 0.7-0.8 match,21_1_1_20170117193624604.jpg.chip.jpg,0.9168
+test,21_1_4_20170103225020282.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_1_4_20170103230455729.jpg.chip.jpg,0.7126
+test,22_0_0_20170117140942783.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,27_0_0_20170119150234550.jpg.chip.jpg,0.7412
+test,22_0_1_20170113132348359.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,22_0_1_20170113132532656.jpg.chip.jpg,0.8098
+test,22_0_1_20170113133332897.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,20_0_1_20170113132727849.jpg.chip.jpg,0.9634
+test,22_0_1_20170113150443999.jpg.chip.jpg,1,cosine>=0.9;unlabeled 0.7-0.8 match,20_0_1_20170113133037011.jpg.chip.jpg,0.9415
+test,22_1_0_20170117143206386.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,24_1_0_20170105000615467.jpg.chip.jpg,0.7633
+test,22_1_1_20170114031355312.jpg.chip.jpg,1,cosine>=0.9,26_1_1_20170116231831266.jpg.chip.jpg,0.9572
+test,22_1_3_20170117143722451.jpg.chip.jpg,1,cosine>=0.9,23_1_3_20170119164553534.jpg.chip.jpg,0.9353
+test,22_1_3_20170119163332758.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_1_3_20170119193114418.jpg.chip.jpg,0.7139
+test,23_0_0_20170117144406947.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,28_0_0_20170117180514216.jpg.chip.jpg,0.7980
+test,23_0_0_20170117194041797.jpg.chip.jpg,1,labeled same photo,28_0_0_20170109141837163.jpg.chip.jpg,0.8968
+test,23_1_0_20170103234935189.jpg.chip.jpg,1,cosine>=0.9,23_1_0_20170117194248629.jpg.chip.jpg,0.9533
+test,23_1_3_20170104231757866.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,23_1_3_20170104231839354.jpg.chip.jpg,0.7115
+test,24_0_1_20170113132717504.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,20_0_1_20170113145424692.jpg.chip.jpg,0.7483
+test,24_0_3_20170119165651324.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,24_0_2_20170119165656526.jpg.chip.jpg,1.0000
+test,24_0_3_20170119165947103.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,30_0_3_20170119195832412.jpg.chip.jpg,0.7131
+test,24_1_1_20170115235044207.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,24_1_1_20170112231628815.jpg.chip.jpg,0.7936
+test,24_1_2_20170116171044181.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,27_1_2_20170116171540755.jpg.chip.jpg,1.0000
+test,24_1_2_20170116173414881.jpg.chip.jpg,1,cosine>=0.9;labeled same person;pixel-identical,24_1_2_20170116173453451.jpg.chip.jpg,1.0000
+test,24_1_3_20170104231344873.jpg.chip.jpg,1,cosine>=0.9;unlabeled 0.7-0.8 match,27_1_3_20170119145528477.jpg.chip.jpg,0.9057
+test,24_1_3_20170117164656711.jpg.chip.jpg,1,labeled same photo,24_1_1_20170115235712285.jpg.chip.jpg,0.8035
+test,24_1_4_20170103223129750.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_1_4_20170103225817689.jpg.chip.jpg,0.7069
+test,25_0_0_20170117144403034.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,28_0_0_20170117180519102.jpg.chip.jpg,0.7844
+test,25_0_1_20170117195252189.jpg.chip.jpg,1,labeled same photo,35_0_1_20170113142523669.jpg.chip.jpg,0.8436
+test,25_0_3_20170119171838936.jpg.chip.jpg,1,labeled same photo,34_0_3_20170119194900548.jpg.chip.jpg,0.8769
+test,25_1_0_20170119172030770.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,25_1_3_20170119172050673.jpg.chip.jpg,1.0000
+test,25_1_1_20170112191319941.jpg.chip.jpg,1,labeled same photo,40_1_1_20170112231359349.jpg.chip.jpg,0.8956
+test,25_1_1_20170112205043660.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,27_1_1_20170113012427688.jpg.chip.jpg,0.7291
+test,25_1_1_20170114032215402.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_1_1_20170112213032340.jpg.chip.jpg,0.7253
+test,25_1_2_20170116174838291.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,25_1_2_20170116174810385.jpg.chip.jpg,1.0000
+test,25_1_3_20170104232049890.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,21_1_3_20170104223626119.jpg.chip.jpg,0.7191
+test,25_1_3_20170119172048666.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,25_1_3_20170119172028785.jpg.chip.jpg,1.0000
+test,25_1_3_20170119172141792.jpg.chip.jpg,0,labeled same person,26_1_3_20170119193146682.jpg.chip.jpg,0.8120
+test,25_1_4_20161223230018963.jpg.chip.jpg,1,labeled same photo,20_1_4_20170103225149441.jpg.chip.jpg,0.8847
+test,26_0_0_20170103235702988.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,29_0_4_20170103234728788.jpg.chip.jpg,0.7053
+test,26_0_0_20170117173447156.jpg.chip.jpg,0,labeled same person,30_0_0_20170117125951293.jpg.chip.jpg,0.5148
+test,26_0_0_20170117195446239.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,30_0_0_20170117143444827.jpg.chip.jpg,0.7307
+test,26_0_0_20170119184315753.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,70_0_3_20170119184325439.jpg.chip.jpg,1.0000
+test,26_0_1_20170113152056920.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_0_1_20170113151641880.jpg.chip.jpg,0.7214
+test,26_0_1_20170116205013743.jpg.chip.jpg,0,labeled same person,26_0_1_20170113151713536.jpg.chip.jpg,0.8198
+test,26_0_2_20170116175441103.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,34_0_2_20170116193015006.jpg.chip.jpg,0.7078
+test,26_0_2_20170116180011320.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_0_2_20170116175942111.jpg.chip.jpg,0.7113
+test,26_0_3_20170104232208944.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,28_0_3_20170119194452931.jpg.chip.jpg,0.7376
+test,26_0_3_20170113182519667.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,32_0_3_20170113182522174.jpg.chip.jpg,1.0000
+test,26_0_3_20170117153030981.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,25_0_3_20170104214444117.jpg.chip.jpg,0.7377
+test,26_0_3_20170117154317645.jpg.chip.jpg,1,cosine>=0.9,26_0_3_20170117153104987.jpg.chip.jpg,0.9647
+test,26_0_3_20170119154215714.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,21_0_3_20170119154213179.jpg.chip.jpg,1.0000
+test,26_0_3_20170119184132638.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,26_0_3_20170119184110103.jpg.chip.jpg,1.0000
+test,26_0_4_20170117200423270.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,35_0_4_20170117195110413.jpg.chip.jpg,0.8234
+test,26_1_0_20170117174906552.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_1_0_20170117191528652.jpg.chip.jpg,0.7996
+test,26_1_1_20170113012239224.jpg.chip.jpg,1,cosine>=0.9,33_0_1_20170113001600274.jpg.chip.jpg,0.9513
+test,26_1_1_20170113012356872.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,26_1_1_20170112213116517.jpg.chip.jpg,1.0000
+test,26_1_1_20170113134115794.jpg.chip.jpg,1,cosine>=0.9,30_1_1_20170112234436144.jpg.chip.jpg,0.9564
+test,26_1_1_20170116024218334.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,26_1_1_20170116155801198.jpg.chip.jpg,1.0000
+test,26_1_1_20170116154727986.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,26_1_1_20170116162307476.jpg.chip.jpg,1.0000
+test,26_1_1_20170116160838344.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_1_1_20170116232808475.jpg.chip.jpg,0.7850
+test,26_1_1_20170116174208031.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,25_1_1_20170116162433766.jpg.chip.jpg,0.7006
+test,26_1_2_20170116182201405.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,26_1_2_20170116180854138.jpg.chip.jpg,1.0000
+test,26_1_2_20170116184039763.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,26_1_2_20170116184457094.jpg.chip.jpg,1.0000
+test,26_1_2_20170116184243456.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,26_1_2_20170116184045356.jpg.chip.jpg,1.0000
+test,26_1_3_20170119180502866.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,26_0_3_20170119180459012.jpg.chip.jpg,1.0000
+test,26_1_3_20170119193106881.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,20_1_0_20170105002441599.jpg.chip.jpg,0.7646
+test,26_1_4_20170103230503161.jpg.chip.jpg,1,cosine>=0.9,32_1_1_20170117203619504.jpg.chip.jpg,0.9366
+test,27_0_1_20170117013658301.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,27_0_0_20170113210319553.jpg.chip.jpg,1.0000
+test,27_0_1_20170117013745353.jpg.chip.jpg,1,cosine>=0.9,27_0_1_20170114034625293.jpg.chip.jpg,0.9450
+test,27_0_4_20170104002159117.jpg.chip.jpg,1,cosine>=0.9;pixel-identical;unlabeled 0.7-0.8 match,45_0_4_20170117204242833.jpg.chip.jpg,1.0000
+test,27_1_0_20170105183347327.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,33_1_0_20170105183847334.jpg.chip.jpg,0.7157
+test,27_1_0_20170117120649662.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,25_1_0_20170116220927378.jpg.chip.jpg,0.7131
+test,27_1_2_20170116163755263.jpg.chip.jpg,1,labeled same photo,30_0_2_20170116172833941.jpg.chip.jpg,0.8707
+test,27_1_2_20170116192232693.jpg.chip.jpg,1,labeled same photo,28_1_2_20170116192600926.jpg.chip.jpg,0.8595
+test,27_1_3_20170104232751618.jpg.chip.jpg,1,cosine>=0.9,26_1_3_20170119163652438.jpg.chip.jpg,0.9050
+test,27_1_3_20170104235750836.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,37_1_3_20170119202521964.jpg.chip.jpg,1.0000
+test,27_1_4_20170117202236181.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,22_1_4_20170117193958245.jpg.chip.jpg,0.7849
+test,28_0_0_20170113210126785.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,31_0_1_20170117021212992.jpg.chip.jpg,1.0000
+test,28_0_0_20170117020854365.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,47_0_0_20170111181750437.jpg.chip.jpg,0.7305
+test,28_0_0_20170117202434527.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,28_0_4_20170103235814852.jpg.chip.jpg,1.0000
+test,28_0_1_20170113174140042.jpg.chip.jpg,1,cosine>=0.9,36_0_1_20170113142152196.jpg.chip.jpg,0.9367
+test,28_0_1_20170116203937699.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical;unlabeled 0.7-0.8 match,26_0_0_20170113210127277.jpg.chip.jpg,1.0000
+test,28_0_3_20170119194432235.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,27_0_3_20170119193156857.jpg.chip.jpg,0.7929
+test,28_0_4_20170103235312020.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_0_1_20170117200408766.jpg.chip.jpg,0.7897
+test,28_0_4_20170117202327093.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,28_0_4_20170116002326539.jpg.chip.jpg,0.7038
+test,28_1_0_20170117121929252.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,29_1_0_20170104172655682.jpg.chip.jpg,1.0000
+test,28_1_0_20170117140041948.jpg.chip.jpg,1,cosine>=0.9,26_1_0_20170116214300865.jpg.chip.jpg,0.9092
+test,28_1_0_20170117174702574.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,30_1_0_20170116191956794.jpg.chip.jpg,0.7098
+test,28_1_1_20170112234526480.jpg.chip.jpg,1,cosine>=0.9,26_1_1_20170113000258193.jpg.chip.jpg,0.9150
+test,28_1_1_20170117022211139.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_1_1_20170116011406006.jpg.chip.jpg,0.7183
+test,28_1_3_20170109132749602.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,28_1_3_20170109132916902.jpg.chip.jpg,0.7169
+test,28_1_3_20170117141635345.jpg.chip.jpg,1,cosine>=0.9,25_1_3_20170117151139179.jpg.chip.jpg,0.9341
+test,28_1_3_20170119194448739.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,28_0_3_20170119194439188.jpg.chip.jpg,1.0000
+test,28_1_3_20170119195103765.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,22_1_3_20170119163636742.jpg.chip.jpg,0.7320
+test,29_0_0_20170117180725353.jpg.chip.jpg,1,cosine>=0.9;unlabeled 0.7-0.8 match,45_0_0_20170117181754620.jpg.chip.jpg,0.9595
+test,29_0_4_20170103235032708.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,33_0_4_20170103235213148.jpg.chip.jpg,0.7221
+test,29_0_4_20170103235840396.jpg.chip.jpg,1,cosine>=0.9;pixel-identical;unlabeled 0.7-0.8 match,29_0_4_20170117202712541.jpg.chip.jpg,1.0000
+test,29_1_1_20170120134001948.jpg.chip.jpg,1,cosine>=0.9,32_1_1_20170120220526706.jpg.chip.jpg,0.9453
+test,29_1_3_20170104234632266.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,24_1_3_20170119165459567.jpg.chip.jpg,1.0000
+test,29_1_4_20170103180829632.jpg.chip.jpg,1,labeled same photo,27_1_4_20170103182145377.jpg.chip.jpg,0.8834
+test,30_0_0_20170117003412499.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,32_0_0_20170117140230056.jpg.chip.jpg,0.7438
+test,30_0_1_20170113133612273.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,28_1_1_20170113150922335.jpg.chip.jpg,0.8749
+test,30_0_2_20170116192739617.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,32_0_2_20170116165412041.jpg.chip.jpg,0.7252
+test,30_0_3_20170119195801779.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,45_0_3_20170119195808299.jpg.chip.jpg,1.0000
+test,30_0_4_20170104000115245.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,30_0_4_20170117202914440.jpg.chip.jpg,1.0000
+test,30_1_0_20170104234753946.jpg.chip.jpg,1,labeled same photo,37_1_0_20170119180110066.jpg.chip.jpg,0.8019
+test,30_1_1_20170113000134250.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,34_1_1_20170113002123194.jpg.chip.jpg,0.7989
+test,30_1_2_20170116164729972.jpg.chip.jpg,1,labeled same photo,23_1_2_20170116172854458.jpg.chip.jpg,0.8874
+test,30_1_4_20170103225917841.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,28_1_4_20170117202538583.jpg.chip.jpg,0.9370
+test,30_1_4_20170103230152025.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,21_0_4_20161223214825003.jpg.chip.jpg,1.0000
+test,31_0_0_20170117181923333.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,32_0_0_20170117182301037.jpg.chip.jpg,0.7118
+test,31_0_0_20170120134346407.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,30_0_0_20170117152309069.jpg.chip.jpg,0.7818
+test,31_0_1_20170116024257506.jpg.chip.jpg,1,cosine>=0.9,29_0_1_20170117094755752.jpg.chip.jpg,0.9824
+test,31_0_1_20170117134920188.jpg.chip.jpg,1,cosine>=0.9,31_0_1_20170113141853748.jpg.chip.jpg,0.9565
+test,31_0_1_20170117135505116.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,31_0_0_20170113210319237.jpg.chip.jpg,1.0000
+test,32_0_1_20170113141719572.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,34_0_1_20170113141042588.jpg.chip.jpg,0.7077
+test,32_0_1_20170113151013735.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,28_0_1_20170113155258939.jpg.chip.jpg,0.7124
+test,32_0_2_20170116180704767.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,35_0_2_20170116182734834.jpg.chip.jpg,0.9010
+test,32_0_2_20170116191428705.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,32_0_2_20170116190200837.jpg.chip.jpg,0.7172
+test,32_1_0_20170104234919354.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical;unlabeled 0.7-0.8 match,25_1_0_20170119172023545.jpg.chip.jpg,1.0000
+test,32_1_0_20170111182452820.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,26_1_0_20170117201629485.jpg.chip.jpg,0.8479
+test,32_1_1_20170113001310242.jpg.chip.jpg,1,cosine>=0.9,38_1_1_20170113012502193.jpg.chip.jpg,0.9304
+test,32_1_1_20170113012735154.jpg.chip.jpg,1,cosine>=0.9;labeled same person;unlabeled 0.7-0.8 match,29_1_0_20170113012617623.jpg.chip.jpg,0.9215
+test,32_1_1_20170114033451015.jpg.chip.jpg,1,labeled same photo;unlabeled 0.7-0.8 match,36_1_1_20170116014314127.jpg.chip.jpg,0.8187
+test,32_1_3_20170109134532682.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,35_1_3_20170109140914004.jpg.chip.jpg,0.8780
+test,33_1_3_20170104232111402.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_1_3_20170119193059058.jpg.chip.jpg,0.7106
+test,34_0_0_20170117152424716.jpg.chip.jpg,1,cosine>=0.9,28_0_0_20170117180348335.jpg.chip.jpg,0.9447
+test,34_0_0_20170117182747501.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,34_0_0_20170117182746110.jpg.chip.jpg,0.7782
+test,34_0_1_20170113151922160.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,40_0_1_20170113152055344.jpg.chip.jpg,0.7908
+test,34_0_1_20170113155128778.jpg.chip.jpg,0,labeled same person,36_0_1_20170113151003293.jpg.chip.jpg,0.8403
+test,34_0_1_20170113155438945.jpg.chip.jpg,0,labeled same person,32_0_1_20170113172916939.jpg.chip.jpg,0.8386
+test,34_0_1_20170116202042710.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,54_0_0_20170113210125997.jpg.chip.jpg,0.7144
+test,34_0_3_20170119172218345.jpg.chip.jpg,1,cosine>=0.9,29_0_3_20170119164635285.jpg.chip.jpg,0.9352
+test,35_0_0_20170113210127529.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,32_0_1_20170117140227057.jpg.chip.jpg,0.8699
+test,35_0_0_20170117171451970.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,30_0_0_20170116182659652.jpg.chip.jpg,1.0000
+test,35_0_1_20170116193834444.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,37_0_1_20170116193931967.jpg.chip.jpg,0.7081
+test,35_0_1_20170117020814210.jpg.chip.jpg,1,cosine>=0.9;unlabeled 0.7-0.8 match,37_0_1_20170117140332549.jpg.chip.jpg,0.9151
+test,35_0_1_20170117143139491.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,32_0_1_20170116204750750.jpg.chip.jpg,0.7328
+test,35_0_2_20170116173652735.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,23_0_2_20170116172840539.jpg.chip.jpg,0.9674
+test,35_0_2_20170119180256157.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,28_0_2_20170119180256157.jpg.chip.jpg,0.7518
+test,35_1_0_20170111182452837.jpg.chip.jpg,1,labeled same photo,34_1_0_20170111182452832.jpg.chip.jpg,0.8090
+test,36_0_0_20170117203443991.jpg.chip.jpg,1,labeled same photo,28_0_0_20170109141837163.jpg.chip.jpg,0.8787
+test,36_0_1_20170116195829062.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,31_0_1_20170117135222573.jpg.chip.jpg,0.7390
+test,36_0_1_20170116203518157.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,54_0_0_20170113210125997.jpg.chip.jpg,0.7437
+test,36_0_3_20170119183659343.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,30_0_3_20170119195759283.jpg.chip.jpg,0.7735
+test,36_1_0_20170103182902892.jpg.chip.jpg,1,cosine>=0.9,34_1_0_20170103182647402.jpg.chip.jpg,0.9621
+test,36_1_1_20170116174213892.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,42_1_1_20170113010938703.jpg.chip.jpg,0.7665
+test,36_1_4_20170117203519312.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_1_0_20170103235707476.jpg.chip.jpg,0.7471
+test,37_0_1_20170113161444292.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,28_0_1_20170113155301388.jpg.chip.jpg,0.9647
+test,37_0_1_20170113173824723.jpg.chip.jpg,1,cosine>=0.9;unlabeled 0.7-0.8 match,38_0_1_20170113142113619.jpg.chip.jpg,0.9648
+test,37_0_1_20170116193848620.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,54_0_0_20170113210125997.jpg.chip.jpg,0.7422
+test,37_0_3_20170119162833204.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,44_0_3_20170119162912596.jpg.chip.jpg,1.0000
+test,38_0_0_20170116190022195.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,43_0_0_20170111200147932.jpg.chip.jpg,0.7601
+test,38_0_3_20170119202607101.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,38_1_3_20170119202610221.jpg.chip.jpg,1.0000
+test,38_1_2_20170116153446750.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,33_1_0_20170112235228201.jpg.chip.jpg,0.7058
+test,39_0_1_20170113135606217.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,32_0_1_20170113135916978.jpg.chip.jpg,0.7574
+test,40_0_0_20170104205634244.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,39_0_0_20170104205154433.jpg.chip.jpg,0.7806
+test,40_0_0_20170117171009947.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,40_0_0_20170120220807313.jpg.chip.jpg,0.7488
+test,40_0_0_20170117185236098.jpg.chip.jpg,1,cosine>=0.9,26_0_4_20170117153404221.jpg.chip.jpg,0.9176
+test,40_0_0_20170117203219447.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,35_0_4_20170104000753052.jpg.chip.jpg,0.7415
+test,40_0_0_20170117203818313.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,40_0_0_20170117203837280.jpg.chip.jpg,1.0000
+test,40_0_0_20170120220358609.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,30_0_0_20170119180216577.jpg.chip.jpg,0.7042
+test,40_0_2_20170116193717434.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,50_0_2_20170116175220841.jpg.chip.jpg,0.7840
+test,40_0_4_20170108231125827.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,35_0_3_20170117000810969.jpg.chip.jpg,1.0000
+test,40_1_0_20170111182452872.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,39_1_0_20170111182452865.jpg.chip.jpg,0.7816
+test,40_1_1_20170113011244319.jpg.chip.jpg,1,cosine>=0.9,32_1_1_20170112234515247.jpg.chip.jpg,0.9592
+test,42_0_0_20170117185757210.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,45_0_0_20170104002123472.jpg.chip.jpg,0.7060
+test,42_1_1_20170113005712902.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,40_1_1_20170113012648537.jpg.chip.jpg,0.7429
+test,43_0_1_20170111194850581.jpg.chip.jpg,1,cosine>=0.9,52_0_1_20170113142156388.jpg.chip.jpg,0.9750
+test,43_0_3_20170119200911708.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,45_0_3_20170119201202684.jpg.chip.jpg,0.7473
+test,43_0_4_20170104000923085.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,44_0_4_20170104001913293.jpg.chip.jpg,0.7428
+test,45_0_0_20170117174733520.jpg.chip.jpg,1,cosine>=0.9;unlabeled 0.7-0.8 match,45_0_0_20170117173552477.jpg.chip.jpg,0.9621
+test,45_0_0_20170117182212741.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,44_0_0_20170120140310249.jpg.chip.jpg,0.7187
+test,45_0_0_20170117183552230.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,51_0_0_20170111171747335.jpg.chip.jpg,0.7137
+test,45_0_1_20170117182914790.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,51_0_1_20170113142040362.jpg.chip.jpg,0.7729
+test,45_0_1_20170117194133909.jpg.chip.jpg,1,cosine>=0.9;unlabeled 0.7-0.8 match,60_0_0_20170113210127337.jpg.chip.jpg,0.9923
+test,45_0_3_20170119171853186.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,45_0_0_20170119171850161.jpg.chip.jpg,1.0000
+test,45_0_3_20170119194832939.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,45_0_3_20170119194836227.jpg.chip.jpg,1.0000
+test,45_0_3_20170119202040629.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,59_0_3_20170119200426948.jpg.chip.jpg,0.7207
+test,45_0_3_20170119203815607.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,36_0_3_20170105180749864.jpg.chip.jpg,0.7888
+test,45_1_0_20170110140908362.jpg.chip.jpg,1,cosine>=0.9,34_1_0_20170117180039028.jpg.chip.jpg,0.9805
+test,45_1_0_20170117175326912.jpg.chip.jpg,1,cosine>=0.9,53_1_0_20170109220957462.jpg.chip.jpg,0.9746
+test,45_1_1_20170112234408154.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,51_1_1_20170113010949270.jpg.chip.jpg,0.9254
+test,45_1_1_20170117183357517.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,40_1_1_20170113012648537.jpg.chip.jpg,0.7708
+test,46_0_3_20170119172226210.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,46_0_3_20170119175612659.jpg.chip.jpg,0.7496
+test,47_0_1_20170114034328343.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,32_0_1_20170117140227057.jpg.chip.jpg,0.7962
+test,47_0_1_20170117171504577.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,50_0_1_20170117204159441.jpg.chip.jpg,0.7216
+test,47_0_1_20170117172015693.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,44_0_0_20170113210319338.jpg.chip.jpg,1.0000
+test,47_0_3_20170119205217135.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,36_0_3_20170119202056149.jpg.chip.jpg,0.7497
+test,49_1_0_20170109132443455.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,32_1_0_20170117203118672.jpg.chip.jpg,0.7748
+test,50_0_0_20170111171747253.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,45_0_0_20170117182436373.jpg.chip.jpg,0.7674
+test,50_0_0_20170120221455142.jpg.chip.jpg,1,cosine>=0.9;labeled same person;labeled same photo;unlabeled 0.7-0.8 match,55_0_0_20170120221341989.jpg.chip.jpg,0.9034
+test,50_0_0_20170120222405224.jpg.chip.jpg,1,cosine>=0.9,51_0_0_20170120222851682.jpg.chip.jpg,0.9236
+test,50_0_1_20170113142149603.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,45_0_1_20170113141830522.jpg.chip.jpg,0.7712
+test,50_0_3_20170119205603287.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,65_0_3_20170119205222598.jpg.chip.jpg,0.7545
+test,50_1_0_20170110143350447.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,66_1_0_20170110160643970.jpg.chip.jpg,0.7471
+test,50_1_0_20170110143454148.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,50_1_0_20170105001410549.jpg.chip.jpg,0.7219
+test,50_1_0_20170111182452943.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,49_1_0_20170111182452938.jpg.chip.jpg,0.7662
+test,51_1_4_20170103234622539.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,35_1_0_20170117192840324.jpg.chip.jpg,1.0000
+test,52_0_0_20170111195809170.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,52_0_0_20170111202347090.jpg.chip.jpg,0.7717
+test,52_0_0_20170117190844398.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,55_0_0_20170117190606570.jpg.chip.jpg,0.8246
+test,52_0_1_20170113184703751.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,51_0_0_20170117190825002.jpg.chip.jpg,0.7030
+test,52_0_1_20170116010409058.jpg.chip.jpg,1,cosine>=0.9,49_0_1_20170117022513719.jpg.chip.jpg,0.9070
+test,52_0_3_20170119205700727.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,53_0_3_20170119205806352.jpg.chip.jpg,0.7440
+test,53_0_0_20170111171747396.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,55_0_0_20170117190028027.jpg.chip.jpg,0.8499
+test,54_0_0_20170113210318996.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,67_0_1_20170117185950062.jpg.chip.jpg,1.0000
+test,54_0_0_20170117171636100.jpg.chip.jpg,0,labeled same person,40_0_0_20170116213608958.jpg.chip.jpg,0.8104
+test,54_0_0_20170119210011397.jpg.chip.jpg,1,cosine>=0.9,80_0_0_20170119204109399.jpg.chip.jpg,0.9172
+test,54_0_1_20170117190009561.jpg.chip.jpg,1,cosine>=0.9,50_0_1_20170111194904758.jpg.chip.jpg,0.9616
+test,54_1_0_20170109142905822.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,54_1_3_20170109142901150.jpg.chip.jpg,1.0000
+test,54_1_2_20170116192942952.jpg.chip.jpg,1,cosine>=0.9,32_1_2_20170116184058376.jpg.chip.jpg,0.9434
+test,55_0_0_20170111195801050.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,55_0_0_20170117190028027.jpg.chip.jpg,0.7142
+test,55_0_0_20170117135556303.jpg.chip.jpg,1,labeled same photo,48_0_0_20170116233057278.jpg.chip.jpg,0.8647
+test,55_0_0_20170117185717337.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,52_0_0_20170120222227135.jpg.chip.jpg,0.7365
+test,55_0_0_20170117190811698.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,56_0_0_20170120222521496.jpg.chip.jpg,0.7237
+test,55_0_0_20170120222221343.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,55_0_0_20170117190614219.jpg.chip.jpg,0.7490
+test,55_0_3_20170119183204846.jpg.chip.jpg,1,cosine>=0.9,53_0_3_20170119205806352.jpg.chip.jpg,0.9439
+test,56_0_2_20170112224648906.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,61_0_2_20170112224217444.jpg.chip.jpg,0.7656
+test,56_1_0_20170110131907975.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,60_1_0_20170110140900329.jpg.chip.jpg,0.9924
+test,57_0_0_20170120223908110.jpg.chip.jpg,1,cosine>=0.9,54_0_0_20170117191339385.jpg.chip.jpg,0.9726
+test,58_0_0_20170116220615079.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,26_0_0_20170113210605379.jpg.chip.jpg,1.0000
+test,58_0_1_20170113184906215.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,62_0_1_20170113182604718.jpg.chip.jpg,0.7265
+test,58_0_3_20170119211703657.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,58_0_3_20170119211656985.jpg.chip.jpg,1.0000
+test,59_0_0_20170104002111294.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,60_0_0_20170111201620287.jpg.chip.jpg,0.7653
+test,59_0_0_20170111195403793.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,60_0_0_20170111205328800.jpg.chip.jpg,0.7793
+test,59_0_2_20170104022521749.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,40_0_2_20170116192745755.jpg.chip.jpg,0.7087
+test,60_0_0_20170111204805716.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,48_0_0_20170111201841425.jpg.chip.jpg,0.7737
+test,60_0_0_20170113184242864.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,78_0_0_20170111171747679.jpg.chip.jpg,0.7966
+test,60_1_0_20170110123131564.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,56_1_0_20170110141434080.jpg.chip.jpg,0.7567
+test,60_1_0_20170110131859302.jpg.chip.jpg,1,cosine>=0.9;pixel-identical;unlabeled 0.7-0.8 match,60_1_0_20170110140637026.jpg.chip.jpg,1.0000
+test,60_1_0_20170110141809495.jpg.chip.jpg,1,labeled same photo,48_1_0_20170119205430280.jpg.chip.jpg,0.8699
+test,61_0_0_20170117192040332.jpg.chip.jpg,1,cosine>=0.9,61_0_0_20170120225135009.jpg.chip.jpg,0.9479
+test,61_0_0_20170117194413929.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,60_0_0_20170120220406122.jpg.chip.jpg,0.7902
+test,61_0_1_20170113174123835.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,45_0_1_20170113141830522.jpg.chip.jpg,0.7625
+test,62_0_0_20170120223929774.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,65_0_0_20170111195430569.jpg.chip.jpg,0.7397
+test,62_1_0_20170110160643798.jpg.chip.jpg,0,labeled same person,56_1_2_20170105000902100.jpg.chip.jpg,0.8006
+test,62_1_0_20170110160643813.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,60_1_0_20170110140900329.jpg.chip.jpg,0.7761
+test,63_1_0_20170110160643845.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,52_1_0_20170110131852751.jpg.chip.jpg,0.7039
+test,63_1_0_20170117195028219.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,20_1_1_20170117195034455.jpg.chip.jpg,1.0000
+test,64_0_0_20170111204813415.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,48_0_0_20170111201841425.jpg.chip.jpg,0.7828
+test,65_0_0_20170111171747635.jpg.chip.jpg,0,labeled same person,56_0_0_20170120225933785.jpg.chip.jpg,0.8145
+test,65_1_0_20170110140924521.jpg.chip.jpg,0,labeled same person,66_1_0_20170110160644016.jpg.chip.jpg,0.7042
+test,65_1_0_20170110143540983.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,60_1_0_20170110141610416.jpg.chip.jpg,0.8251
+test,66_0_0_20170117191832603.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,65_0_0_20170111195430569.jpg.chip.jpg,0.7141
+test,66_0_1_20170111171747645.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,65_0_1_20170111181750510.jpg.chip.jpg,0.7746
+test,66_0_1_20170111195703017.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;unlabeled 0.7-0.8 match,47_0_1_20170117190323954.jpg.chip.jpg,0.9685
+test,66_1_0_20170110140711170.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,66_1_0_20170110132126931.jpg.chip.jpg,1.0000
+test,66_1_0_20170110143321085.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,63_1_0_20170109221021608.jpg.chip.jpg,0.9926
+test,68_0_0_20170120224541303.jpg.chip.jpg,1,cosine>=0.9,70_0_0_20170111201153097.jpg.chip.jpg,0.9843
+test,68_1_0_20170110160644032.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,60_1_0_20170110140847057.jpg.chip.jpg,0.7804
+test,68_1_0_20170110183125200.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,77_1_0_20170110125310561.jpg.chip.jpg,1.0000
+test,70_0_0_20170111200707164.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,67_0_0_20170120225722729.jpg.chip.jpg,0.9766
+test,70_0_0_20170111205843899.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,72_0_0_20170111181750515.jpg.chip.jpg,0.8431
+test,70_0_1_20170120225116936.jpg.chip.jpg,1,cosine>=0.9;labeled same person;unlabeled 0.7-0.8 match,72_0_1_20170113185442656.jpg.chip.jpg,0.9565
+test,70_1_1_20170120222723433.jpg.chip.jpg,1,cosine>=0.9;labeled same person,60_1_1_20170120223635158.jpg.chip.jpg,0.9658
+test,71_0_0_20170120225641832.jpg.chip.jpg,1,cosine>=0.9,63_0_0_20170117192213796.jpg.chip.jpg,0.9735
+test,73_0_0_20170111223400971.jpg.chip.jpg,1,cosine>=0.9,75_0_0_20170111210525525.jpg.chip.jpg,0.9941
+test,74_0_0_20170120224009436.jpg.chip.jpg,1,cosine>=0.9,82_0_0_20170111205943203.jpg.chip.jpg,0.9689
+test,75_0_2_20170112220535400.jpg.chip.jpg,0,labeled same person,64_0_2_20170112224203683.jpg.chip.jpg,0.8725
+test,76_0_1_20170116010457070.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,70_0_1_20170117175512623.jpg.chip.jpg,0.7791
+test,76_1_0_20170110182047993.jpg.chip.jpg,1,labeled same photo;unlabeled 0.7-0.8 match,72_1_0_20170110140945561.jpg.chip.jpg,0.7633
+test,77_0_2_20170112205445618.jpg.chip.jpg,0,labeled same person,80_0_2_20170112205254236.jpg.chip.jpg,0.8336
+test,80_0_0_20170110183557670.jpg.chip.jpg,0,labeled same person,75_0_0_20170111210157776.jpg.chip.jpg,0.7249
+test,80_1_0_20170110140603775.jpg.chip.jpg,1,cosine>=0.9;labeled same person;unlabeled 0.7-0.8 match,61_1_0_20170117192206514.jpg.chip.jpg,0.9001
+test,81_1_0_20170110140600243.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,80_1_0_20170110141417728.jpg.chip.jpg,0.8529
+test,82_0_0_20170111210217828.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,88_0_0_20170111210626829.jpg.chip.jpg,0.7026
+test,82_1_0_20170120133752406.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,81_1_0_20170120225516057.jpg.chip.jpg,0.7558
+test,85_1_2_20170110183021416.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,80_1_2_20170119211723865.jpg.chip.jpg,0.9761
+test,87_0_1_20170117194805270.jpg.chip.jpg,1,labeled same photo,63_0_1_20170117194724477.jpg.chip.jpg,0.8987
+val,20_0_0_20170110232156775.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,22_0_0_20170119150313790.jpg.chip.jpg,0.7694
+val,20_0_0_20170117140133828.jpg.chip.jpg,1,labeled same photo,25_0_0_20170116211924733.jpg.chip.jpg,0.8731
+val,20_0_1_20170113132622368.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,20_0_1_20170113132705262.jpg.chip.jpg,0.7767
+val,20_0_1_20170113132756615.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_0_1_20170117152256332.jpg.chip.jpg,0.7655
+val,20_0_1_20170113133041441.jpg.chip.jpg,1,labeled same photo,24_0_0_20170119150204399.jpg.chip.jpg,0.8703
+val,21_0_1_20170113133205762.jpg.chip.jpg,1,cosine>=0.9;labeled same person;unlabeled 0.7-0.8 match,20_0_1_20170113145424692.jpg.chip.jpg,0.9434
+val,21_0_4_20161223214820169.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,24_1_4_20170103224550520.jpg.chip.jpg,1.0000
+val,21_1_0_20170112233433959.jpg.chip.jpg,0,labeled same person,21_1_1_20170112231637574.jpg.chip.jpg,0.8368
+val,21_1_3_20170104222120446.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_1_3_20170104222841167.jpg.chip.jpg,0.7396
+val,22_0_1_20170113133326664.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,21_0_1_20170113133115864.jpg.chip.jpg,0.9756
+val,22_0_1_20170117020724763.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,25_0_1_20170117195045410.jpg.chip.jpg,0.9390
+val,22_1_3_20161220221656537.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,28_1_3_20170119195105802.jpg.chip.jpg,0.7641
+val,22_1_3_20170104232021658.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,20_1_0_20170105002441599.jpg.chip.jpg,0.7525
+val,22_1_4_20161221195925096.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,23_1_0_20170117194248629.jpg.chip.jpg,0.9904
+val,23_0_0_20170105000754450.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,23_0_0_20170119163828336.jpg.chip.jpg,0.9787
+val,23_0_0_20170116221710870.jpg.chip.jpg,1,cosine>=0.9,21_0_0_20170116215442146.jpg.chip.jpg,0.9417
+val,23_1_0_20170116221811842.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,24_1_0_20170116215624769.jpg.chip.jpg,0.7373
+val,23_1_2_20170116173110409.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,24_1_2_20170116174416603.jpg.chip.jpg,0.9359
+val,23_1_3_20170104231800546.jpg.chip.jpg,1,cosine>=0.9;unlabeled 0.7-0.8 match,22_1_3_20170119163344958.jpg.chip.jpg,0.9037
+val,23_1_3_20170119164548942.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,32_1_3_20170119155703795.jpg.chip.jpg,0.7890
+val,23_1_4_20170117194315659.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,22_1_4_20170117193954085.jpg.chip.jpg,0.7471
+val,24_0_0_20170113210126406.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,32_0_1_20170117140227057.jpg.chip.jpg,0.7291
+val,24_0_4_20170117194540395.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,22_1_4_20170103223216583.jpg.chip.jpg,0.9191
+val,24_1_0_20170103225156008.jpg.chip.jpg,1,labeled same photo,26_1_0_20170103235707476.jpg.chip.jpg,0.8857
+val,24_1_0_20170116222759439.jpg.chip.jpg,1,labeled same photo,25_1_0_20170116201701430.jpg.chip.jpg,0.8265
+val,24_1_0_20170117194749524.jpg.chip.jpg,0,labeled same person,21_1_4_20170103224431735.jpg.chip.jpg,0.8953
+val,24_1_1_20170112234558855.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,20_1_1_20170113005339990.jpg.chip.jpg,0.9452
+val,24_1_2_20170116171513182.jpg.chip.jpg,1,cosine>=0.9,29_1_2_20170116164927601.jpg.chip.jpg,0.9121
+val,25_0_0_20170117143439000.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,26_0_0_20170117144704233.jpg.chip.jpg,0.7813
+val,25_0_0_20170117151643003.jpg.chip.jpg,1,cosine>=0.9,22_0_0_20170119151204830.jpg.chip.jpg,0.9062
+val,25_0_1_20170113134128353.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,22_0_1_20170113133604687.jpg.chip.jpg,0.9614
+val,25_1_0_20170116220238281.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,22_1_0_20170116220936851.jpg.chip.jpg,0.7118
+val,25_1_0_20170117142901203.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,27_1_0_20170117150925811.jpg.chip.jpg,0.7688
+val,25_1_0_20170119172027811.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,25_1_3_20170119172047553.jpg.chip.jpg,1.0000
+val,25_1_1_20170103230312265.jpg.chip.jpg,1,cosine>=0.9;unlabeled 0.7-0.8 match,28_1_1_20170103225945785.jpg.chip.jpg,0.9492
+val,25_1_3_20170104232101034.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,25_1_3_20170119153526538.jpg.chip.jpg,0.7004
+val,25_1_3_20170119171913200.jpg.chip.jpg,1,cosine>=0.9,25_1_3_20170104232002457.jpg.chip.jpg,0.9684
+val,25_1_3_20170119172049633.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,25_1_0_20170119172029833.jpg.chip.jpg,1.0000
+val,25_1_3_20170119172149792.jpg.chip.jpg,1,cosine>=0.9,37_1_0_20170119202548638.jpg.chip.jpg,0.9033
+val,25_1_4_20170103223548135.jpg.chip.jpg,1,labeled same photo,21_0_4_20161223214813672.jpg.chip.jpg,0.8879
+val,26_0_0_20170113210126312.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,28_0_1_20170116195816687.jpg.chip.jpg,1.0000
+val,26_0_1_20170113155022867.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,28_0_1_20170112211816014.jpg.chip.jpg,1.0000
+val,26_0_1_20170116142850729.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,25_0_1_20170117190559108.jpg.chip.jpg,0.7450
+val,26_0_1_20170116143037391.jpg.chip.jpg,1,cosine>=0.9,27_0_0_20170117020138207.jpg.chip.jpg,0.9403
+val,26_0_1_20170117200404157.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,35_0_1_20170117204330048.jpg.chip.jpg,0.7398
+val,26_0_2_20170116181222639.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,30_0_2_20170116181218736.jpg.chip.jpg,0.7346
+val,26_0_2_20170116184137536.jpg.chip.jpg,0,labeled same person,22_0_2_20170116172604316.jpg.chip.jpg,0.6443
+val,26_0_2_20170116184500032.jpg.chip.jpg,1,cosine>=0.9,26_0_2_20170116184721092.jpg.chip.jpg,0.9220
+val,26_0_2_20170119184055239.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,26_0_3_20170119191924624.jpg.chip.jpg,1.0000
+val,26_0_3_20170119192438322.jpg.chip.jpg,1,cosine>=0.9,35_0_4_20170117153010428.jpg.chip.jpg,0.9119
+val,26_0_4_20170103224832945.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_0_4_20170103235328516.jpg.chip.jpg,0.7144
+val,26_1_0_20170117003226902.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,30_1_0_20170117143902329.jpg.chip.jpg,0.7100
+val,26_1_0_20170117200604086.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,26_0_0_20170117200559815.jpg.chip.jpg,1.0000
+val,26_1_1_20170112213024014.jpg.chip.jpg,1,cosine>=0.9,26_1_1_20170113000455266.jpg.chip.jpg,0.9317
+val,26_1_1_20170112235913713.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,28_1_1_20170113001154099.jpg.chip.jpg,0.7842
+val,26_1_1_20170116011425192.jpg.chip.jpg,1,labeled same photo,26_1_1_20170113011613638.jpg.chip.jpg,0.8198
+val,26_1_1_20170116014143675.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_1_1_20170116233044289.jpg.chip.jpg,0.7960
+val,26_1_1_20170116153221266.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,28_1_1_20170117022228379.jpg.chip.jpg,0.7280
+val,26_1_1_20170116153419888.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_1_1_20170116231829268.jpg.chip.jpg,0.7415
+val,26_1_1_20170116231832606.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,32_1_1_20170115235709297.jpg.chip.jpg,0.7333
+val,26_1_1_20170116231924481.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,26_1_1_20170116233102426.jpg.chip.jpg,1.0000
+val,26_1_1_20170116232538007.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,26_1_1_20170116223432216.jpg.chip.jpg,0.9716
+val,26_1_1_20170116232807177.jpg.chip.jpg,1,cosine>=0.9,28_1_1_20170116231251529.jpg.chip.jpg,0.9713
+val,26_1_2_20170116184449316.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,26_1_2_20170116184147278.jpg.chip.jpg,1.0000
+val,26_1_3_20170119193150571.jpg.chip.jpg,1,labeled same photo,25_1_3_20170119172152169.jpg.chip.jpg,0.8994
+val,26_1_4_20170103230004440.jpg.chip.jpg,1,cosine>=0.9;unlabeled 0.7-0.8 match,26_1_4_20170117201446708.jpg.chip.jpg,0.9600
+val,26_1_4_20170103235712113.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,26_1_4_20170117201620471.jpg.chip.jpg,1.0000
+val,26_1_4_20170117201452666.jpg.chip.jpg,1,labeled same photo,26_1_4_20170103225129568.jpg.chip.jpg,0.8918
+val,27_0_0_20170117175613066.jpg.chip.jpg,1,cosine>=0.9,27_0_0_20170117175349504.jpg.chip.jpg,0.9560
+val,27_1_0_20170114030815179.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_0_0_20170116210456112.jpg.chip.jpg,0.7734
+val,27_1_1_20170112213549597.jpg.chip.jpg,1,cosine>=0.9,21_1_1_20170112192949478.jpg.chip.jpg,0.9598
+val,27_1_2_20170116163705155.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,27_1_2_20170104021735596.jpg.chip.jpg,0.7538
+val,27_1_2_20170116163830302.jpg.chip.jpg,1,cosine>=0.9,28_1_2_20170116190130252.jpg.chip.jpg,0.9109
+val,27_1_2_20170116173022576.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,27_1_2_20170116170714855.jpg.chip.jpg,0.9325
+val,27_1_3_20170119144021952.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,30_1_3_20170119143632686.jpg.chip.jpg,1.0000
+val,28_0_0_20170117145726220.jpg.chip.jpg,1,cosine>=0.9,28_0_0_20170117180135357.jpg.chip.jpg,0.9538
+val,28_0_0_20170117191934140.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,58_0_0_20170117191927955.jpg.chip.jpg,1.0000
+val,28_0_1_20170113135703082.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,38_0_1_20170113141744284.jpg.chip.jpg,0.7775
+val,28_0_1_20170113151400128.jpg.chip.jpg,1,cosine>=0.9,24_0_1_20170113134109338.jpg.chip.jpg,0.9550
+val,28_0_1_20170114034234198.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_0_1_20170116182254548.jpg.chip.jpg,0.7143
+val,28_0_1_20170117180140749.jpg.chip.jpg,1,cosine>=0.9,40_0_1_20170117170529962.jpg.chip.jpg,0.9685
+val,28_0_1_20170117202249743.jpg.chip.jpg,0,labeled same person,23_0_1_20170117194030006.jpg.chip.jpg,0.8517
+val,28_0_2_20170116170649686.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_0_2_20170116164754783.jpg.chip.jpg,0.7868
+val,28_0_3_20170119194453659.jpg.chip.jpg,1,cosine>=0.9,28_0_3_20170119194452931.jpg.chip.jpg,0.9302
+val,28_0_3_20170119194909970.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,28_0_3_20170119194921298.jpg.chip.jpg,0.7119
+val,28_0_4_20170117202304407.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,21_0_0_20170117193733557.jpg.chip.jpg,0.7795
+val,28_0_4_20170117202427928.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,33_0_4_20170103235213148.jpg.chip.jpg,0.7887
+val,28_1_1_20170113003529300.jpg.chip.jpg,1,cosine>=0.9,28_1_1_20170112230622262.jpg.chip.jpg,0.9250
+val,28_1_2_20170105000553851.jpg.chip.jpg,1,cosine>=0.9,30_1_2_20170119150857103.jpg.chip.jpg,0.9894
+val,29_0_0_20170117180942324.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,29_0_0_20170117180951076.jpg.chip.jpg,0.7279
+val,29_0_0_20170119195323402.jpg.chip.jpg,1,labeled same photo,26_0_3_20170119184306855.jpg.chip.jpg,0.8288
+val,29_0_1_20170113175509613.jpg.chip.jpg,1,cosine>=0.9,29_0_1_20170113173016611.jpg.chip.jpg,0.9434
+val,29_0_1_20170117135753077.jpg.chip.jpg,0,labeled same person,27_0_1_20170116010418660.jpg.chip.jpg,0.8978
+val,29_0_2_20170104192909672.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,36_0_2_20170104202606050.jpg.chip.jpg,0.7138
+val,29_1_1_20170117105207326.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_1_1_20170116011406006.jpg.chip.jpg,0.7821
+val,29_1_3_20170119195529348.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,35_1_3_20170104231728913.jpg.chip.jpg,0.7378
+val,30_0_0_20170104202149570.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,39_0_0_20170104204646508.jpg.chip.jpg,0.7168
+val,30_0_0_20170117172644485.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,20_0_0_20170117140842001.jpg.chip.jpg,0.7280
+val,30_0_1_20170117171808851.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,32_0_1_20170117182323820.jpg.chip.jpg,0.7329
+val,30_0_2_20170116181351185.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,40_0_2_20170116173629300.jpg.chip.jpg,0.7387
+val,30_0_2_20170117144613825.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,35_0_0_20170116180415475.jpg.chip.jpg,0.7036
+val,30_1_0_20170103182425185.jpg.chip.jpg,0,labeled same person,26_1_0_20170103180649464.jpg.chip.jpg,0.7058
+val,30_1_0_20170117151337477.jpg.chip.jpg,1,cosine>=0.9;pixel-identical;unlabeled 0.7-0.8 match,30_0_0_20170117151331469.jpg.chip.jpg,1.0000
+val,30_1_1_20170112211330988.jpg.chip.jpg,1,labeled same photo,33_1_1_20170112210929221.jpg.chip.jpg,0.8383
+val,30_1_1_20170112235107208.jpg.chip.jpg,1,cosine>=0.9,30_1_1_20170110120856819.jpg.chip.jpg,0.9046
+val,30_1_1_20170116022055600.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_1_1_20170116223229525.jpg.chip.jpg,0.7076
+val,30_1_1_20170117170832874.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,35_1_1_20170112235121616.jpg.chip.jpg,0.7451
+val,30_1_4_20170117203006317.jpg.chip.jpg,1,cosine>=0.9,25_1_4_20170103225922392.jpg.chip.jpg,0.9194
+val,31_0_1_20170113175708996.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,32_0_1_20170113175642986.jpg.chip.jpg,0.7417
+val,31_1_3_20170104223530512.jpg.chip.jpg,0,labeled same person,23_1_3_20170104222308327.jpg.chip.jpg,0.8045
+val,32_0_0_20170113210127524.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,38_0_0_20170117140605859.jpg.chip.jpg,1.0000
+val,32_0_0_20170116201315769.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,24_1_0_20170116215624769.jpg.chip.jpg,0.7413
+val,32_0_1_20170113135737704.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,36_0_1_20170117175543360.jpg.chip.jpg,0.7847
+val,32_0_1_20170113152015975.jpg.chip.jpg,0,labeled same person,26_0_1_20170113154951523.jpg.chip.jpg,0.8080
+val,32_0_3_20170104220341542.jpg.chip.jpg,1,cosine>=0.9,32_0_3_20170109141302293.jpg.chip.jpg,0.9686
+val,32_0_3_20170119192340778.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,27_0_3_20170120220034035.jpg.chip.jpg,0.7168
+val,32_1_0_20170117182450222.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,25_1_3_20170119171906505.jpg.chip.jpg,0.7164
+val,32_1_1_20170114024610489.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,25_1_1_20170112205215428.jpg.chip.jpg,0.7209
+val,32_1_2_20170116184323930.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,29_1_2_20170116191210967.jpg.chip.jpg,0.7133
+val,32_1_3_20170104235736013.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,29_1_3_20170117183023311.jpg.chip.jpg,0.7543
+val,32_1_3_20170119200439598.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;unlabeled 0.7-0.8 match,50_1_3_20170109141335415.jpg.chip.jpg,0.9446
+val,33_0_1_20170113134141083.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,35_0_1_20170113133712152.jpg.chip.jpg,0.7450
+val,33_1_0_20170119145706157.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_1_3_20170119193105762.jpg.chip.jpg,0.7578
+val,34_0_0_20170117182629797.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,34_0_0_20170117182718307.jpg.chip.jpg,0.7758
+val,34_0_1_20170112213542279.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,45_0_1_20170113155252610.jpg.chip.jpg,1.0000
+val,34_0_3_20170117182805214.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,20_0_3_20170119152855024.jpg.chip.jpg,0.7681
+val,34_1_1_20170103230340961.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,38_1_1_20170117203718759.jpg.chip.jpg,0.7467
+val,35_0_0_20170117123744051.jpg.chip.jpg,1,cosine>=0.9;labeled same person,32_0_0_20170117133717614.jpg.chip.jpg,0.9409
+val,35_0_0_20170117145906651.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,30_0_0_20170117144022715.jpg.chip.jpg,0.7063
+val,35_0_0_20170117150935786.jpg.chip.jpg,1,cosine>=0.9,28_0_0_20170117180626585.jpg.chip.jpg,0.9694
+val,35_0_0_20170117152238029.jpg.chip.jpg,1,cosine>=0.9;unlabeled 0.7-0.8 match,30_0_0_20170117144411849.jpg.chip.jpg,0.9633
+val,35_0_0_20170117194328411.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,35_0_4_20170117195110413.jpg.chip.jpg,0.7259
+val,35_0_0_20170117201026397.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,30_0_4_20170103235622469.jpg.chip.jpg,1.0000
+val,35_0_0_20170119171132449.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,25_0_0_20170119171125583.jpg.chip.jpg,1.0000
+val,35_0_1_20170113141808954.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,32_0_1_20170113135916978.jpg.chip.jpg,0.7419
+val,35_0_1_20170116194427309.jpg.chip.jpg,0,labeled same person,34_0_1_20170116200653236.jpg.chip.jpg,0.8349
+val,35_0_1_20170117020842523.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,29_0_1_20170117103819519.jpg.chip.jpg,0.7161
+val,35_0_1_20170117143106996.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,29_0_1_20170117103819519.jpg.chip.jpg,0.7288
+val,35_0_1_20170117143158631.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,32_0_1_20170117140227057.jpg.chip.jpg,0.8699
+val,35_0_4_20170117172754499.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,41_0_3_20170104232812410.jpg.chip.jpg,0.7205
+val,35_1_2_20170116191842610.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,30_1_2_20170116165139757.jpg.chip.jpg,0.7525
+val,35_1_3_20170104235558235.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,31_1_3_20170119200101732.jpg.chip.jpg,1.0000
+val,35_1_4_20170117203828719.jpg.chip.jpg,1,cosine>=0.9,25_1_4_20170103224747408.jpg.chip.jpg,0.9108
+val,36_0_0_20170116182401789.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,48_0_0_20170120134009260.jpg.chip.jpg,0.7570
+val,36_0_0_20170117175609824.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,30_0_0_20170119180216577.jpg.chip.jpg,0.7358
+val,36_0_0_20170117181851709.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,28_0_0_20170117180626585.jpg.chip.jpg,0.7726
+val,36_0_0_20170119201644461.jpg.chip.jpg,1,cosine>=0.9;unlabeled 0.7-0.8 match,35_0_0_20170119200925684.jpg.chip.jpg,0.9509
+val,36_0_1_20170113133354400.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,38_0_1_20170117185831737.jpg.chip.jpg,0.7700
+val,36_0_2_20170116191916920.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,42_0_2_20170116192551178.jpg.chip.jpg,0.7353
+val,36_0_3_20170119195452698.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,36_0_3_20170117183310510.jpg.chip.jpg,0.7578
+val,36_0_3_20170119202053413.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,36_0_3_20170119202056149.jpg.chip.jpg,1.0000
+val,36_0_4_20170117203502182.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,44_0_4_20170104001913293.jpg.chip.jpg,0.7428
+val,36_1_1_20170112224156660.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,46_1_1_20170116161237892.jpg.chip.jpg,0.7127
+val,36_1_1_20170113011509561.jpg.chip.jpg,1,cosine>=0.9,27_1_1_20170113001021322.jpg.chip.jpg,0.9418
+val,37_0_0_20170116201223316.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,30_0_0_20170107212036868.jpg.chip.jpg,1.0000
+val,37_0_0_20170119180034627.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,37_0_3_20170119180031371.jpg.chip.jpg,1.0000
+val,37_0_1_20170116002833730.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_0_1_20170116210425844.jpg.chip.jpg,0.7277
+val,37_0_2_20170119193342866.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,45_0_3_20170119203950879.jpg.chip.jpg,0.7459
+val,37_1_1_20170113001818716.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,28_1_1_20170112204756098.jpg.chip.jpg,0.7410
+val,37_1_3_20170119193409372.jpg.chip.jpg,1,cosine>=0.9,27_0_3_20170119193411154.jpg.chip.jpg,0.9479
+val,38_0_0_20170104170126057.jpg.chip.jpg,1,cosine>=0.9,39_0_0_20170104181448317.jpg.chip.jpg,0.9397
+val,38_0_1_20170117012906285.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,29_0_1_20170117103819519.jpg.chip.jpg,0.8120
+val,38_0_2_20170116173400198.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,30_0_2_20170116173409625.jpg.chip.jpg,0.7089
+val,38_1_1_20170116155827602.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,37_1_1_20170116153302333.jpg.chip.jpg,1.0000
+val,39_0_0_20170117181222276.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,34_0_0_20170117104600843.jpg.chip.jpg,0.7372
+val,39_0_1_20170116193754803.jpg.chip.jpg,1,cosine>=0.9;pixel-identical;unlabeled 0.7-0.8 match,26_0_0_20170113210126011.jpg.chip.jpg,1.0000
+val,39_0_1_20170117185039604.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,29_0_1_20170117103819519.jpg.chip.jpg,0.7868
+val,39_0_2_20170116192518885.jpg.chip.jpg,1,labeled same photo;unlabeled 0.7-0.8 match,37_0_2_20170116184903745.jpg.chip.jpg,0.8145
+val,39_0_2_20170116192520700.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,50_0_2_20170116175220841.jpg.chip.jpg,0.7771
+val,39_1_0_20170109013531415.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,56_1_0_20170117172351482.jpg.chip.jpg,1.0000
+val,39_1_1_20170112234541208.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,33_1_1_20170113005238142.jpg.chip.jpg,0.7371
+val,40_0_1_20170116204017708.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,37_0_1_20170117164349761.jpg.chip.jpg,0.7685
+val,40_0_2_20170116191354067.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,40_0_2_20170116192745755.jpg.chip.jpg,0.7120
+val,40_0_3_20170119175434618.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,56_0_3_20170105180725694.jpg.chip.jpg,0.7245
+val,40_0_3_20170119180356516.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,26_0_3_20170119180345268.jpg.chip.jpg,1.0000
+val,40_0_4_20170117145400915.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,32_0_3_20170117182343614.jpg.chip.jpg,0.7067
+val,40_1_1_20170113000204402.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,31_1_1_20170105001003876.jpg.chip.jpg,0.9011
+val,40_1_1_20170113010421198.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,35_1_1_20170112234952297.jpg.chip.jpg,0.7797
+val,41_0_1_20170116003552644.jpg.chip.jpg,1,cosine>=0.9,35_0_1_20170117175744492.jpg.chip.jpg,0.9012
+val,41_1_3_20170109140751299.jpg.chip.jpg,1,cosine>=0.9,41_1_3_20170105001059203.jpg.chip.jpg,0.9500
+val,42_0_0_20170104172830274.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,38_0_4_20170104174520099.jpg.chip.jpg,0.7919
+val,42_0_3_20170113142222564.jpg.chip.jpg,1,cosine>=0.9,44_0_3_20170113001948987.jpg.chip.jpg,0.9704
+val,42_1_1_20170113000652498.jpg.chip.jpg,1,cosine>=0.9,51_1_1_20170113010949270.jpg.chip.jpg,0.9482
+val,42_1_1_20170113012009655.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,38_1_1_20170117203718759.jpg.chip.jpg,0.8114
+val,44_0_1_20170117163236613.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,54_0_0_20170113210125997.jpg.chip.jpg,0.7801
+val,45_0_0_20170117172231908.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,50_0_0_20170111181750470.jpg.chip.jpg,0.7528
+val,45_0_0_20170117180132412.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,40_0_0_20170117151450653.jpg.chip.jpg,0.7655
+val,45_0_0_20170120220558289.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,52_0_0_20170111181750506.jpg.chip.jpg,0.7441
+val,45_0_1_20170113173815963.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical;unlabeled 0.7-0.8 match,34_0_1_20170112215212041.jpg.chip.jpg,1.0000
+val,45_0_1_20170117141846901.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,45_0_1_20170117190019363.jpg.chip.jpg,0.7594
+val,45_0_1_20170117182333220.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,52_0_1_20170113141833692.jpg.chip.jpg,0.7733
+val,45_0_1_20170117193756181.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,58_0_0_20170113210319952.jpg.chip.jpg,1.0000
+val,45_0_1_20170117204117178.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,47_0_4_20170104002132109.jpg.chip.jpg,1.0000
+val,45_0_4_20170117203301774.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,37_0_4_20170104000748917.jpg.chip.jpg,0.7953
+val,45_1_0_20170117181433644.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,36_1_0_20170116192006771.jpg.chip.jpg,0.7028
+val,47_0_0_20170111181750442.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,40_0_0_20170117185304858.jpg.chip.jpg,0.7179
+val,47_0_0_20170113210126541.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_0_0_20170113210126924.jpg.chip.jpg,0.7077
+val,48_0_0_20170113183719446.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,38_0_0_20170117135518125.jpg.chip.jpg,0.9673
+val,48_0_1_20170117165012988.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,45_0_1_20170117190019363.jpg.chip.jpg,0.7372
+val,48_1_0_20170109220537701.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,56_1_0_20170109220607828.jpg.chip.jpg,0.8157
+val,48_1_0_20170109221004139.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,62_1_0_20170110160643782.jpg.chip.jpg,0.7216
+val,50_0_0_20170111181750459.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,55_0_0_20170117170523803.jpg.chip.jpg,0.7170
+val,50_0_0_20170120133257846.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,52_0_0_20170111181750506.jpg.chip.jpg,0.7980
+val,50_0_0_20170120222755737.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,60_0_0_20170111201620287.jpg.chip.jpg,0.7039
+val,50_0_1_20170113135543842.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,46_0_1_20170113135634688.jpg.chip.jpg,0.7371
+val,50_0_3_20170119205538583.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,50_0_3_20170119205145375.jpg.chip.jpg,0.7674
+val,50_1_1_20170120222821475.jpg.chip.jpg,1,cosine>=0.9,46_1_3_20170120140919993.jpg.chip.jpg,0.9539
+val,51_0_0_20170111181750495.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,26_0_0_20170117172649700.jpg.chip.jpg,0.7043
+val,51_1_0_20170110123256915.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,49_1_0_20170109220611995.jpg.chip.jpg,0.7576
+val,51_1_3_20170105001344652.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,57_1_3_20170105001132532.jpg.chip.jpg,0.7332
+val,52_0_0_20170104212021653.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,49_0_0_20170104211525124.jpg.chip.jpg,0.7543
+val,52_0_0_20170111171747350.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,52_0_0_20170111181750501.jpg.chip.jpg,0.7942
+val,52_0_4_20170103235931765.jpg.chip.jpg,1,cosine>=0.9;pixel-identical;unlabeled 0.7-0.8 match,55_0_0_20170117202731568.jpg.chip.jpg,1.0000
+val,52_1_0_20170110123106118.jpg.chip.jpg,1,labeled same photo,53_1_0_20170110123801468.jpg.chip.jpg,0.8826
+val,53_0_1_20170113174111826.jpg.chip.jpg,1,cosine>=0.9;unlabeled 0.7-0.8 match,49_0_1_20170113142200613.jpg.chip.jpg,0.9721
+val,54_0_0_20170111195904169.jpg.chip.jpg,1,cosine>=0.9,48_0_0_20170119205302120.jpg.chip.jpg,0.9537
+val,54_0_0_20170111201216588.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,54_0_0_20170120223347588.jpg.chip.jpg,0.9664
+val,54_0_0_20170111210429835.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,54_0_0_20170111195752794.jpg.chip.jpg,0.7854
+val,54_0_0_20170116193350285.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,54_0_2_20170116193431300.jpg.chip.jpg,0.7471
+val,54_0_0_20170117163811442.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,54_0_0_20170117163742346.jpg.chip.jpg,1.0000
+val,54_0_1_20170117183557856.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,27_0_1_20170117183610688.jpg.chip.jpg,1.0000
+val,54_0_3_20170119210003773.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,53_0_3_20170119205743575.jpg.chip.jpg,0.7678
+val,54_0_3_20170119210157496.jpg.chip.jpg,1,labeled same photo,55_0_3_20170119201758443.jpg.chip.jpg,0.8572
+val,55_0_0_20170111202253255.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,53_0_0_20170111200627419.jpg.chip.jpg,1.0000
+val,55_0_0_20170117145731147.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,54_0_0_20170120222607969.jpg.chip.jpg,0.7582
+val,55_0_2_20170112222311322.jpg.chip.jpg,1,cosine>=0.9;labeled same person,62_0_2_20170112221952114.jpg.chip.jpg,0.9390
+val,55_0_3_20170119201401100.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,54_0_3_20170119201443709.jpg.chip.jpg,1.0000
+val,55_1_0_20170109220443515.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,60_1_0_20170110122430900.jpg.chip.jpg,0.7499
+val,55_1_0_20170117183106982.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,49_1_0_20170109221050190.jpg.chip.jpg,0.7437
+val,55_1_3_20170119180703420.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,61_1_3_20170109142555460.jpg.chip.jpg,0.7275
+val,56_1_0_20170109221138733.jpg.chip.jpg,1,cosine>=0.9,53_1_0_20170110140721731.jpg.chip.jpg,0.9918
+val,56_1_0_20170110141552560.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,39_1_0_20170117190455571.jpg.chip.jpg,0.7402
+val,56_1_0_20170110154129028.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,39_1_0_20170109221036374.jpg.chip.jpg,0.7781
+val,56_1_3_20170104235453123.jpg.chip.jpg,1,cosine>=0.9;pixel-identical;unlabeled 0.7-0.8 match,45_1_3_20170119194955123.jpg.chip.jpg,1.0000
+val,57_0_0_20170111201356375.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,58_0_0_20170120222805833.jpg.chip.jpg,0.7682
+val,57_0_0_20170120223915670.jpg.chip.jpg,1,labeled same photo,59_0_0_20170111201348742.jpg.chip.jpg,0.8732
+val,57_0_1_20170113161208579.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,47_0_1_20170117021247110.jpg.chip.jpg,1.0000
+val,58_0_0_20170113190620672.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,55_0_0_20170113184836584.jpg.chip.jpg,0.9537
+val,58_0_1_20170117193630275.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,58_0_0_20170113210319275.jpg.chip.jpg,1.0000
+val,58_0_2_20170116193724888.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,40_0_2_20170116173629300.jpg.chip.jpg,0.7589
+val,58_0_4_20170104212755933.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,49_0_4_20170104210433927.jpg.chip.jpg,0.7448
+val,60_0_0_20170111171747549.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,59_0_0_20170111171747533.jpg.chip.jpg,0.7111
+val,60_0_2_20170116190207532.jpg.chip.jpg,1,labeled same photo,53_0_2_20170116192925824.jpg.chip.jpg,0.7038
+val,60_1_0_20170110160643720.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,52_1_0_20170109221054399.jpg.chip.jpg,0.8088
+val,60_1_0_20170113210605392.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,70_0_1_20170117194145056.jpg.chip.jpg,1.0000
+val,61_0_0_20170120225132849.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,61_0_0_20170120225152569.jpg.chip.jpg,1.0000
+val,61_1_0_20170110181725541.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,60_1_0_20170110154617064.jpg.chip.jpg,0.7630
+val,61_1_0_20170117001346239.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,26_1_0_20170113210604325.jpg.chip.jpg,1.0000
+val,62_0_0_20170111200703518.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,67_0_0_20170111171747651.jpg.chip.jpg,0.7179
+val,62_0_1_20170120221526053.jpg.chip.jpg,1,cosine>=0.9,70_0_1_20170111201412415.jpg.chip.jpg,0.9196
+val,62_1_1_20170113001915427.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,60_1_1_20170113011739319.jpg.chip.jpg,0.7643
+val,63_0_0_20170111193827549.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,56_0_0_20170111200430322.jpg.chip.jpg,1.0000
+val,63_0_0_20170120225657034.jpg.chip.jpg,1,cosine>=0.9,67_0_0_20170117192237235.jpg.chip.jpg,0.9704
+val,63_0_0_20170120225708577.jpg.chip.jpg,1,cosine>=0.9,75_0_0_20170111205314158.jpg.chip.jpg,0.9580
+val,64_0_2_20170116193425715.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,60_0_2_20170116182650366.jpg.chip.jpg,0.7335
+val,64_1_0_20170110141132057.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,64_1_0_20170110140833569.jpg.chip.jpg,0.7606
+val,65_0_0_20170111204914864.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,75_0_0_20170111205052872.jpg.chip.jpg,0.7080
+val,65_0_0_20170117204225231.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,67_0_0_20170120223037554.jpg.chip.jpg,0.7430
+val,65_0_0_20170120221357579.jpg.chip.jpg,0,labeled same person,77_0_0_20170111211407488.jpg.chip.jpg,0.8830
+val,65_0_3_20170119203936910.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,61_0_3_20170119211851937.jpg.chip.jpg,0.7784
+val,65_1_0_20170110132559859.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,62_1_0_20170110133917734.jpg.chip.jpg,1.0000
+val,65_1_0_20170110140444495.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,55_1_0_20170120222035182.jpg.chip.jpg,0.8717
+val,66_1_0_20170110123144558.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,66_1_0_20170110160643985.jpg.chip.jpg,0.7358
+val,66_1_0_20170110132405672.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,62_1_0_20170110173810498.jpg.chip.jpg,0.7846
+val,66_1_0_20170110175837753.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,66_1_0_20170110160644016.jpg.chip.jpg,0.7552
+val,67_1_0_20170110152820302.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,60_1_0_20170110143517260.jpg.chip.jpg,0.7430
+val,69_0_0_20170111200511915.jpg.chip.jpg,1,cosine>=0.9;labeled same photo,71_0_0_20170120225501322.jpg.chip.jpg,0.9698
+val,69_0_1_20170111203711198.jpg.chip.jpg,1,cosine>=0.9,60_0_1_20170117194137742.jpg.chip.jpg,0.9600
+val,69_0_3_20170112224615052.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,61_0_3_20170105180813046.jpg.chip.jpg,0.7690
+val,70_1_0_20170110140702586.jpg.chip.jpg,1,cosine>=0.9,72_1_0_20170110183416570.jpg.chip.jpg,0.9911
+val,71_0_0_20170111195259809.jpg.chip.jpg,0,labeled same person,54_0_0_20170117191339385.jpg.chip.jpg,0.8402
+val,71_1_0_20170110153303997.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;pixel-identical,62_1_0_20170110131856737.jpg.chip.jpg,1.0000
+val,71_1_0_20170110160644048.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,39_1_0_20170117190455571.jpg.chip.jpg,0.7376
+val,72_0_1_20170113142501771.jpg.chip.jpg,1,cosine>=0.9;labeled same photo;unlabeled 0.7-0.8 match,72_0_1_20170113185442656.jpg.chip.jpg,0.9385
+val,72_1_0_20170110153733573.jpg.chip.jpg,1,cosine>=0.9,76_1_0_20170110140935777.jpg.chip.jpg,0.9595
+val,72_1_3_20170104220952910.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,80_1_3_20170119212033985.jpg.chip.jpg,0.7529
+val,72_1_3_20170109142938059.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,61_1_3_20170109131931185.jpg.chip.jpg,0.7630
+val,73_0_1_20170117195312638.jpg.chip.jpg,1,cosine>=0.9,75_0_1_20170111210115928.jpg.chip.jpg,0.9920
+val,75_0_0_20170111201623183.jpg.chip.jpg,1,labeled same photo,85_0_0_20170120221827893.jpg.chip.jpg,0.8952
+val,75_0_2_20170111200448875.jpg.chip.jpg,1,labeled same photo,75_0_2_20170111204729431.jpg.chip.jpg,0.8467
+val,75_1_0_20170110182959300.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,71_1_0_20170110141059193.jpg.chip.jpg,1.0000
+val,76_1_0_20170120225354841.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,83_1_0_20170120225955850.jpg.chip.jpg,0.7184
+val,78_0_0_20170111222257902.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,75_0_0_20170111210708463.jpg.chip.jpg,1.0000
+val,79_1_0_20170120225812145.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,85_1_0_20170110183520442.jpg.chip.jpg,0.7387
+val,82_0_0_20170111223748572.jpg.chip.jpg,1,cosine>=0.9;unlabeled 0.7-0.8 match,76_0_0_20170111201944904.jpg.chip.jpg,0.9902
+val,84_1_0_20170110160644173.jpg.chip.jpg,0,labeled same person;unlabeled 0.7-0.8 match,80_1_0_20170110140948978.jpg.chip.jpg,0.8401
+val,85_1_0_20170110141034090.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,82_1_0_20170110141329969.jpg.chip.jpg,0.7504
+val,85_1_0_20170110155144403.jpg.chip.jpg,1,cosine>=0.9;pixel-identical,84_1_0_20170110140658706.jpg.chip.jpg,1.0000
+val,85_1_0_20170110183935393.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,86_1_0_20170110183609068.jpg.chip.jpg,0.7266
+val,85_1_2_20170120230102370.jpg.chip.jpg,0,labeled same person,80_1_2_20170120223552933.jpg.chip.jpg,0.8911
+val,88_1_0_20170120230153314.jpg.chip.jpg,0,unlabeled 0.7-0.8 match,88_1_3_20170110182318688.jpg.chip.jpg,0.7696
