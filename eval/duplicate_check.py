@@ -93,7 +93,8 @@ def main():
     print(f"duplicate check over {len(rows)} images: " + ", ".join(f"{s} {sum(r['subset'] == s for r in rows)}" for s in SPLITS))
 
     # Same image order and tensors as ml/data.py, per split.
-    datasets = {s: UTKFace(s) for s in SPLITS}
+    # Every image of every split, including train duplicates the training loader drops.
+    datasets = {s: UTKFace(s, exclude=set()) for s in SPLITS}
     index = {}
     for s, ds in datasets.items():
         for k, r in enumerate(ds.rows):
