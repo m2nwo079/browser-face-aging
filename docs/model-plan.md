@@ -946,3 +946,74 @@ wrote /Users/m2nwo079/Desktop/browser-face-aging/eval/results/alignment/alignmen
 - 측정 전 확인(측정값을 보지 않음):
   - 표본 선택만 실행했다. 시드 1 표본에 없는 칸이 위 14칸과 정확히 같고, 시드 0 표본이 그 칸의 val 이미지를 모두 담고 있다(128장, 칸별 장수도 위와 같다).
   - 함수로 옮긴 뒤 `alignment_check.py --train-seed12`를 다시 실행했다. 이미지별 CSV가 옮기기 전과 바이트 단위로 같았다.
+
+#### 6-6-5. 14칸 S3 보충 측정 결과 (2026-12-03, 보고만, 판정 아님)
+
+- 6-3 판정(6-6-3, 통과)은 바뀌지 않는다. 규칙은 6-6-4에 측정 전 고정한 그대로 적용했다.
+- 실행: `.venv/bin/python eval/alignment_supplement.py`, 커밋 `ad42372`, 작업 트리 변경 없음. 스크립트 SHA-256 `f95b37d97958f01bdfea836c50d4a10078f4e737c5da1caa5f035a714f4a8ee9`(`alignment_check.py`는 `de41b04d94ae35431b91873405531ec4a74de6fc8b9bdf159b7c999aedb77180`). 오류 없이 한 번에 끝났다.
+- 결과는 macOS 브라우저 CPU 경로를 나타낸다(6-5-6). 이미지별 값: `eval/results/alignment/alignment_supplement_14cells.csv`(커밋하지 않음).
+
+출력 그대로(MediaPipe·torch 경고 줄 제외):
+
+```
+6-6-4 supplementary measurement (reporting only, not a judgement): S3 on the 14 cells empty in val seed 1
+sample: val seed 0 files in those cells: 128 drawn, 126 measured with S3
+  per cell (measured / drawn): 40s Asian: 16/16, 40s Others: 12/12, 50s Asian: 12/12, 50s Others: 6/6, 60s Asian: 10/10, 60s Black: 20/20, 60s Indian: 16/16, 60s Others: 1/1, 70s Asian: 8/8, 70s Black: 7/9, 70s Indian: 5/5, 80s Asian: 7/7, 80s Black: 4/4, 80s Indian: 2/2
+  excluded (no face (our pipeline)): 2  70s Black: 2
+  median limits for the low-confidence rule: translation 2.0 px, rotation 1.0 deg, scale 2.0 %
+  values: median / p95; S0 = earlier two-eye pipeline on the same files (6-3-5 CSV), n given separately
+
+Per cell:
+  40s Asian   S3 n  16  translation px 0.912 / 3.185  |rotation| deg 0.409 / 1.319  |scale| % 0.926 / 4.102  age |diff| 1.140 signed +0.454
+              S0 n  16  translation px 3.125 / 6.815  |rotation| deg 1.142 / 2.106  |scale| % 2.985 / 7.461  age |diff| 0.979 signed -0.046
+  40s Others  S3 n  12  translation px 0.770 / 1.389  |rotation| deg 0.566 / 1.107  |scale| % 0.667 / 1.293  age |diff| 0.347 signed +0.088
+              S0 n  12  translation px 2.442 / 6.657  |rotation| deg 0.654 / 1.703  |scale| % 2.202 / 6.251  age |diff| 0.564 signed +0.437
+  50s Asian   S3 n  12  translation px 1.008 / 2.646  |rotation| deg 0.393 / 1.292  |scale| % 0.959 / 2.318  age |diff| 0.684 signed -0.378
+              S0 n  12  translation px 3.183 / 5.956  |rotation| deg 0.822 / 2.070  |scale| % 3.717 / 6.412  age |diff| 0.955 signed -0.029
+  50s Others  S3 n   6  translation px 0.905 / 1.619  |rotation| deg 0.274 / 0.995  |scale| % 1.034 / 1.496  age |diff| 0.703 signed +0.616
+              S0 n   6  translation px 5.778 / 8.723  |rotation| deg 0.605 / 2.146  |scale| % 6.722 / 14.509  age |diff| 0.891 signed +0.546
+  60s Asian   S3 n  10  translation px 1.048 / 2.409  |rotation| deg 0.345 / 1.180  |scale| % 1.133 / 2.274  age |diff| 1.324 signed +0.738
+              S0 n  10  translation px 5.169 / 8.079  |rotation| deg 0.874 / 2.630  |scale| % 5.743 / 13.177  age |diff| 2.035 signed +1.133
+  60s Black   S3 n  20  translation px 1.138 / 4.166  |rotation| deg 0.961 / 3.280  |scale| % 1.736 / 6.320  age |diff| 0.821 signed -0.139
+              S0 n  20  translation px 4.981 / 13.223  |rotation| deg 1.351 / 4.755  |scale| % 4.167 / 12.994  age |diff| 1.291 signed +0.622
+  60s Indian  S3 n  16  translation px 1.587 / 3.312  |rotation| deg 0.972 / 1.409  |scale| % 1.915 / 3.950  age |diff| 0.885 signed -0.208
+              S0 n  16  translation px 2.401 / 10.045  |rotation| deg 1.336 / 3.289  |scale| % 2.428 / 14.501  age |diff| 1.764 signed -0.041
+  60s Others  S3 n   1  translation px 0.924 / 0.924  |rotation| deg 1.538 / 1.538  |scale| % 0.140 / 0.140  age |diff| 0.376 signed +0.376  ALIGNMENT LOW CONFIDENCE
+              S0 n   1  translation px 7.648 / 7.648  |rotation| deg 1.673 / 1.673  |scale| % 12.601 / 12.601  age |diff| 0.635 signed +0.635
+  70s Asian   S3 n   8  translation px 1.251 / 3.727  |rotation| deg 0.871 / 4.231  |scale| % 0.689 / 3.948  age |diff| 1.014 signed +0.136
+              S0 n   8  translation px 5.273 / 16.675  |rotation| deg 1.100 / 7.754  |scale| % 4.167 / 26.428  age |diff| 1.068 signed +0.571
+  70s Black   S3 n   7  translation px 1.000 / 1.839  |rotation| deg 0.825 / 1.410  |scale| % 2.081 / 5.764  age |diff| 0.552 signed -0.275  ALIGNMENT LOW CONFIDENCE
+              S0 n   7  translation px 2.372 / 8.302  |rotation| deg 2.193 / 4.284  |scale| % 2.049 / 6.449  age |diff| 1.062 signed -0.318
+  70s Indian  S3 n   5  translation px 1.164 / 3.507  |rotation| deg 0.883 / 1.265  |scale| % 1.064 / 4.156  age |diff| 0.474 signed -0.405
+              S0 n   5  translation px 1.336 / 6.090  |rotation| deg 0.846 / 1.869  |scale| % 1.846 / 2.693  age |diff| 0.891 signed -0.280
+  80s Asian   S3 n   7  translation px 0.864 / 2.731  |rotation| deg 0.897 / 8.412  |scale| % 2.105 / 4.852  age |diff| 1.375 signed +1.018  ALIGNMENT LOW CONFIDENCE
+              S0 n   7  translation px 4.360 / 8.796  |rotation| deg 1.701 / 9.117  |scale| % 2.925 / 8.194  age |diff| 1.255 signed +0.870
+  80s Black   S3 n   4  translation px 2.307 / 4.407  |rotation| deg 0.966 / 1.893  |scale| % 3.982 / 8.041  age |diff| 1.081 signed +1.081  ALIGNMENT LOW CONFIDENCE
+              S0 n   4  translation px 3.597 / 10.213  |rotation| deg 1.172 / 4.855  |scale| % 3.229 / 5.236  age |diff| 1.922 signed +1.922
+  80s Indian  S3 n   2  translation px 1.135 / 1.342  |rotation| deg 0.425 / 0.453  |scale| % 0.790 / 1.317  age |diff| 2.479 signed -0.107
+              S0 n   2  translation px 2.118 / 2.910  |rotation| deg 0.638 / 1.068  |scale| % 2.578 / 3.352  age |diff| 0.793 signed -0.793
+
+All 14 cells together:
+  S3 n 126  translation px 1.049 / 3.818  |rotation| deg 0.658 / 2.013  |scale| % 1.129 / 4.804  age |diff| 0.891 signed +0.139
+  S0 n 126  translation px 3.375 / 10.399  |rotation| deg 1.079 / 3.910  |scale| % 2.991 / 13.420  age |diff| 1.212 signed +0.352
+
+alignment low confidence cells: 60s Others (n 1), 70s Black (n 7), 80s Asian (n 7), 80s Black (n 4)
+wrote /Users/m2nwo079/Desktop/browser-face-aging/eval/results/alignment/alignment_supplement_14cells.csv
+```
+
+**alignment low confidence 칸** (6-6-4 규칙: 이동, 회전, 크기 중앙값 중 하나라도 한계 2.0px, 1.0°, 2.0% 초과. 앞으로 모든 보고에서 이 표시를 붙인다):
+
+| 칸 | n | 넘은 항목 (중앙값) |
+|---|---|---|
+| 60대 Others | 1 | 회전 1.538° |
+| 70대 Black | 7 | 크기 2.081% |
+| 80대 Asian | 7 | 크기 2.105% |
+| 80대 Black | 4 | 이동 2.307px, 크기 3.982% |
+
+- 네 칸 모두 n이 7 이하다. 60대 Others는 한 장이라 중앙값이 그 한 장의 값이다.
+- 14칸 합계(n 126): S3 이동 1.049px, 회전 0.658°, 크기 1.129%(중앙값)로 6-3-1 중앙값 한계 안이다. 같은 파일의 S0은 3.375px, 1.079°, 2.991%였다. 합계 p95는 S3 3.818px, 2.013°, 4.804%다.
+- MiVOLO 나이 차이(보고만): 14칸 합계 절댓값 평균 0.891년(S0 1.212년). 칸별로는 40대 Asian 1.140(n 16), 60대 Asian 1.324(n 10), 70대 Asian 1.014(n 8), 80대 Asian 1.375(n 7), 80대 Black 1.081(n 4), 80대 Indian 2.479(n 2)가 1.0년을 넘었다. 50대 이상 Asian 네 칸 중 50대를 뺀 세 칸이 1.0년을 넘는다.
+- 칸별로 S3는 S0보다 대부분 잔여가 작다. 예외도 있다.
+  - 잔여: 70대 Black의 크기 중앙값은 S3 2.081%, S0 2.049%다. 80대 Black의 크기 중앙값도 S3 3.982%, S0 3.229%다.
+  - 나이 차이: 80대 Indian(n 2)은 S3 2.479년, S0 0.793년이다. 40대 Asian은 S3 1.140년, S0 0.979년이다.
+- 한계: 이 칸들은 시드 0 표본 전체이며, 시드 0은 S0 실패 원인 분석에 쓰였다(6-6-4 주의 사항). 칸당 n이 작아 p95와 칸별 값의 흔들림이 크다.
