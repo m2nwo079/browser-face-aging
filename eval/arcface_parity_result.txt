@@ -1,0 +1,11 @@
+ArcFace parity: eval/arcface.py (onnxruntime only) vs official insightface FaceAnalysis
+sample: val, seed 20, 30 images, 128 px path of ml/data.py as BGR uint8; buffalo_l det_10g + w600k_r50, default det sizes 128 and 640, CPU
+ours: onnxruntime 1.22.0, opencv 5.1.0, numpy 2.5.5
+official: {'insightface': '2.1', 'onnxruntime': '1.22.0', 'opencv': '5.1.0', 'numpy': '2.5.5', 'scikit-image': '0.26.0'}
+faces found: ours 30, official 30, same outcome on every image: True
+keypoints: max abs diff 0.000015 px (<= 0.01)
+detection score: max abs diff 1.19e-07 (reported only)
+embedding: cosine(ours, official) min 0.99999970 (>= 0.9999), max abs element diff 2.18e-03 (reported only)
+pairwise cosine similarity over 435 pairs: max abs diff 1.10e-04 (<= 0.001)
+pairwise similarity range (ours, reported only): min -0.1625, median 0.0069, max 0.1922
+RESULT: PASS

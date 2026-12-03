@@ -204,7 +204,7 @@ Low-confidence decades in every report: 70s, 80s
 - 인종별 MAE는 각 인종 그룹의 연령 분포와 섞여 있다. 오차가 나이에 따라 커지므로, 고령 표본 비율이 높은 그룹(예: White)은 MAE가 커 보일 수 있다. 인종 × 연령대 분석 없이 인종별 수치를 "평가 모델의 인종 편향"으로 읽으면 안 된다.
 - 표준편차: 측정 전체 7.61년, 가정값 7.0년. 측정값으로 다시 계산해도 최소 표본 규칙은 유지된다. 30장일 때 평균 오차의 표준오차는 7.61/√30 ≈ 1.39년이고, 연령대별 최대 표준편차(70대 8.92년)를 써도 8.92/√30 ≈ 1.63년으로 기준 5.0년보다 충분히 작다.
 
-#### 4-6-2. 제안: 압축에 강한 생성기 지표 (미구현)
+#### 4-6-2. 제안: 압축에 강한 생성기 지표 (구현, 4-6-3)
 
 - 지표: 이미지마다 타임랩스 프레임의 목표 나이와 평가 모델 예측 나이 사이의 순위 상관(Spearman ρ)을 구한다. 연령대 × 인종별로 ρ의 중앙값과, ρ가 일정 값 이하인 이미지 비율을 보고한다.
 - 이유: 평가 모델이 고령을 낮게 읽어도, 목표 나이가 올라갈 때 예측 나이도 올라가기만 하면 ρ는 1에 가깝다. 절대 나이 오차와 달리 단조 증가 여부만 보므로, 이 압축의 영향을 덜 받는다.
@@ -214,7 +214,238 @@ Low-confidence decades in every report: 70s, 80s
 - 기준 기울기도 UTKFace 레이블(DEX 추정값을 사람이 검수한 값)에 의존한다. 따라서 기울기 비율도 "UTKFace 레이블 기준"의 크기다.
 - 모델끼리 비교할 때는 프레임 수를 고정한다. 프레임이 적으면 ρ의 잡음이 크다.
 
-## 5. 결정 대기 목록
+#### 4-6-3. 구현 (2026-12-03, `eval/harness.py`, 생성기 측정 전)
+
+- ρ: 이미지마다 프레임의 목표 나이와 MiVOLO 예측 나이의 Spearman ρ. 동점은 평균 순위로 처리한다(scipy가 없어 numpy로 구현하고 자체 검사를 넣었다). 예측이 모두 같으면 ρ는 정의 불가(nan)다. 정의 불가는 static output 표시와 함께 실패(`fail`)로 센다.
+- 기울기 비율: 이미지마다 예측 나이를 목표 나이에 직선 회귀한 기울기를 기준 기울기로 나눈다.
+- 기준 기울기: `eval/results/mivolo_acceptance_val.csv`(4-6-1의 val 원본 1,897장)에서 예측 나이를 레이블 나이에 회귀한 기울기다. 값은 **0.7945**(절편 7.821)이고, 하네스가 실행할 때마다 이 CSV에서 다시 계산해 출력한다. 실제 얼굴의 나이가 10년 다르면 예측은 평균 약 7.9년 다르다는 뜻이며, 4-6-1의 고령 과소추정과 맞는 크기다.
+- 출력: 연령대 × 인종 칸별, 인종별, 전체로 n, ρ 중앙값, ρ ≤ 0.5 비율, 정의 불가 수, 실패 수, 기울기 비율 중앙값을 출력한다. 이미지별 값은 `eval/results/<모델>_<분할>_per_image.csv`에 저장한다.
+- 표시: 연령대 낮은 신뢰도(70대, 80대, 4-6-1)와 정렬 낮은 신뢰도 칸(60대 Others, 70대 Black, 80대 Asian, 80대 Black, 6-6-5)을 해당 칸에 붙인다. 인종별 표에서 Asian 행을 주 사용자 집단으로 표시한다(6-6-6).
+- 절대 나이 오차는 4-6-4에서 구현했다.
+- smoke 체크포인트(`ml/outputs/cgan/smoke.pt`를 내보낸 `ml/outputs/onnx/cgan.onnx`)에서 `--limit 1`과 `--limit 2`로 실행해 끝까지 도는 것만 확인했다. 값은 해석하지 않는다.
+
+확정한 값 (2026-12-03, 기획 담당자 승인, 생성기 측정 전):
+
+| 값 | 확정 값 | 근거 |
+|---|---|---|
+| 모델 비교용 프레임 수 `COMPARE_FRAMES` | 15 (20~89세, 약 4.9년 간격) | 하네스의 기존 기본값이다. 프레임이 15개면 우연히 생기는 ρ의 표준편차가 약 1/√14 ≈ 0.27이다. 다른 프레임 수로 돌리면 출력에 "NOT comparable"이 붙는다 |
+| 칸·인종 요약의 최소 표본 수 `MIN_N` | 10 | 이보다 작으면 n만 출력하고 요약하지 않는다(6-6-6 규칙). val의 70대·80대 비백인 칸과 50대·60대 Others는 10장 미만이라 칸 단위로는 요약되지 않고, 인종별 행에만 들어간다 |
+| ρ 하한 보고값 `RHO_LOW` | 0.5 | 4-6-2에 "일정 값"으로만 적혀 있었다. 판정 기준이 아니라 보고값이다 |
+
+#### 4-6-4. 절대 나이 오차 (2026-12-03, `eval/harness.py`, 생성기 측정 전)
+
+- 정의: 프레임마다 오차 = MiVOLO 예측 나이 − 목표 나이. 이미지마다 모든 프레임에 대한 MAE와 부호 있는 평균(bias)을 구한다. 이 값은 UTKFace 레이블과의 일치도이며 참 나이 정확도가 아니다.
+- ρ, 기울기 비율과 함께 읽는다(4-6-2). ρ와 기울기 비율은 방향과 크기를, 절대 오차는 목표 나이에 실제로 도달했는지를 본다.
+- 보고(최소 표본 수 10 미만이면 n만 출력):
+  - 입력 칸(입력 얼굴의 연령대 × 인종)별 MAE와 bias. 정렬 low confidence 4칸(6-6-5)과 입력 연령대 70·80대 표시를 붙인다.
+  - 목표 나이 연령대별 MAE와 bias. 목표가 70·80대인 프레임에 평가 모델의 low confidence(4-6-1)를 표시한다. 평가 모델은 실제 70·80대 얼굴을 각각 6.71년, 10.49년 낮게 읽었다(4-6-1). 따라서 늙힌 얼굴에서 생기는 음의 bias에는 평가 모델 몫이 섞인다.
+  - 인종별 MAE와 bias. Asian 행을 따로 표시한다(6-6-6).
+- 프레임별 값(목표 나이, 예측 나이)은 `eval/results/<모델>_<분할>_per_frame.csv`에 저장한다.
+- smoke 체크포인트로 `--limit 2` 실행이 끝까지 도는 것만 확인했다. 값은 해석하지 않는다.
+- 평가 모델 기대치 대비 열(선택, 보고만, 2026-12-03 추가): 목표 연령대 표에 `eval_bias`(그 연령대 실제 val 얼굴에서 평가 모델의 bias, 4-6-1 수용 측정 CSV에서 계산, 괄호 안은 얼굴 수)와 `bias − eval_bias`를 붙인다. 평가 모델이 고령 얼굴을 낮게 읽는 몫을 생성기 오차와 가르려는 것이다. 다만 실제 얼굴에서의 bias가 생성 얼굴에도 그대로 적용된다는 것은 가정이다(미확인). 계산한 `eval_bias`는 4-6-1 기록값과 같다(20대 +2.64 … 80대 −10.49). 이 열의 smoke 실행은 오류 없이 끝나는 것만 확인했고, 생성기 값은 보지 않았다.
+
+### 4-7. 신원 평가 모델 ArcFace (InsightFace) 의존성 조사 (2026-12-03, 설치 전)
+
+출처: [PyPI insightface](https://pypi.org/project/insightface/), [model_zoo README](https://github.com/deepinsight/insightface/blob/master/model_zoo/README.md), [python-package docs/model_zoo.md](https://github.com/deepinsight/insightface/blob/master/python-package/docs/model_zoo.md), [WebFace260M 논문 2103.04098](https://arxiv.org/abs/2103.04098).
+
+- 패키지: `insightface` 최신 2.1(2026-10-03). 순수 파이썬 휠(`py3-none-any`)이라 빌드는 필요 없다. 필수 의존성은 numpy, onnx>=1.13, onnxruntime, opencv-python, tqdm, requests, scipy, scikit-image다.
+  - 현재 `.venv`에 없는 것: opencv-python, scipy, scikit-image, requests.
+  - opencv-python은 이미 설치된 opencv-contrib-python 5.1.0.95(MediaPipe 정렬 검사용)와 같은 `cv2` 모듈을 설치한다. OpenCV 패키지는 한 환경에 하나만 두게 되어 있어 충돌한다.
+- 라이선스: 라이브러리 코드는 MIT다. 사전학습 모델은 "non-commercial research only"이며, 자동 다운로드와 수동 다운로드 모두 해당된다. 비상업 프로젝트이고 평가에만 쓰며 배포하지 않으므로 현재 용도와 맞는다.
+- 모델 팩: 기본 팩 buffalo_l은 검출 SCRFD-10GF, 인식 ResNet50@WebFace600K로 구성되며 326MB다. antelopev2는 인식 ResNet100@Glint360K다. 팩은 GitHub `model-zoo` 릴리스나 Google Drive에서 받는다.
+- 인종별 정확도(model_zoo README, buffalo_l, MR-ALL 계열): African 90.29, Caucasian 94.70, South Asian 93.16, East Asian 74.96. **East Asian이 가장 낮다.** 주 사용자가 한국인이므로, 신원 보존 점수를 인종 사이에서 비교할 때 평가 모델 자체의 차이가 섞인다. 인종별 보고에 이 점을 함께 적어야 한다.
+- 학습 데이터 WebFace600K는 WebFace260M에서 나왔다. 논문에 따르면 이름 목록은 MS1M(Freebase 기반)과 IMDB의 유명인 이름이고, 이미지는 Google 이미지 검색으로 받았다.
+  - UTKFace는 읽은 부분에서 언급되지 않았다(본문 약 절반은 요약만 확인). 따라서 UTKFace 미포함은 미확인이다.
+  - 학습 손실용 신원 모델(FaceNet, VGGFace2)도 웹에서 모은 유명인 얼굴이라, 두 모델의 데이터 출처가 겹칠 수 있다(미확인). 4절에서 DEX를 뺀 것과 같은 종류의 위험이다.
+  - 데이터셋 이용 조건 원문은 확보하지 못했다(미확보).
+- 인식 모델의 입력 규격(112×112, 5점 정렬 템플릿, 정규화 값)은 읽은 문서에 적혀 있지 않다. 패키지 소스로 확인해야 한다(미확인).
+
+결정과 규칙 (2026-12-03, 기획 담당자, 설치 전 기록):
+- ArcFace는 신원 평가 모델 후보로 남는다.
+- 신원 점수 비교 규칙: 모델 사이 비교는 같은 인종 안에서만 한다. 인종 사이에서는 비교하지 않는다. buffalo_l이 East Asian에서 정확도가 크게 낮다고 보고하기 때문이다.
+- 설치 방식: B. 인식 ONNX를 기존 onnxruntime으로 실행하고 정렬과 정규화는 직접 구현한다. 공식 구현과의 일치 확인에는 프로젝트 밖의 임시 가상환경에만 insightface를 설치한다. 결과를 비교하고 기록하며, insightface는 어떤 requirements 파일에도 넣지 않는다.
+
+제안: 인종별 다른 사람 유사도 기준선 (impostor baseline, 측정 전, 승인 전)
+- 목적: 인종마다 신원 점수를 읽을 바닥값을 둔다. 같은 인종·연령대의 다른 사람끼리도 이 정도 유사도는 나온다는 기준이다.
+- 데이터: UTKFace val 원본. 생성기 입력과 같은 128px 경로로 넣고, 신원 점수와 같은 ArcFace 경로(정렬, 정규화, ONNX)로 임베딩을 만든다.
+- 쌍: 연령대 × 인종 칸 안의 서로 다른 이미지 쌍 전부. 칸의 이미지가 10장 미만이면(최소 표본 수, 6-6-6) n만 보고한다.
+- 주의: UTKFace에는 신원 레이블이 없다. "서로 다른 이미지 = 다른 사람"은 가정이다. 같은 사람이 여러 장 있으면 상위 분위수가 올라간다(미확인). 그래서 최댓값과 상위 쌍의 수를 함께 보고한다.
+- 보고: 칸별로 이미지 수, 쌍 수, 코사인 유사도의 중앙값, p95, p99, 최댓값. 인종별 합계도 함께 낸다.
+- 읽는 법: 생성기의 신원 점수(입력과 프레임의 유사도)는 같은 인종·연령대 칸의 p95, p99와 비교한다. 다른 인종의 기준선과 비교하지 않는다.
+- 생성기 출력 같은 지표 정의(어느 프레임을 비교할지 등)는 신원 지표 구현 때 따로 정한다.
+- 구현 세부(2026-12-03, 첫 실행 전 고정): "상위 쌍의 수"는 코사인 0.5 이상인 쌍의 수로 정의한다. 보고만 하며, 0.5는 같은 사람으로 판정하는 검증된 기준이 아니다. 인종별로 유사도가 가장 높은 20쌍의 파일 이름을 `eval/results/impostor_baseline/top_pairs.csv`(커밋 제외)에 남겨, 같은 사람인지 사람이 확인할 수 있게 한다. 칸 요약은 검출된 이미지가 10장 이상일 때만 낸다. 인종별 합계는 2장 이상 검출된 모든 칸의 칸 안 쌍을 합친다. 스크립트: `eval/impostor_baseline.py`.
+
+모델 팩 인종별 정확도 비교 (공개 수치, [model_zoo README](https://github.com/deepinsight/insightface/blob/master/model_zoo/README.md), 2026-12-03 확인):
+
+| 팩 | 인식 모델 | MR-ALL | African | Caucasian | South Asian | East Asian | 출처의 행 |
+|---|---|---|---|---|---|---|---|
+| buffalo_l | ResNet50@WebFace600K | 91.25 | 90.29 | 94.70 | 93.16 | 74.96 | 팩 정확도 표 |
+| buffalo_m | ResNet50@WebFace600K | buffalo_l과 같음 | | | | | README 주석 "same accuracy with buffalo_l" |
+| buffalo_s, buffalo_sc | MBF@WebFace600K | 71.87 | 69.45 | 80.45 | 73.39 | 51.03 | 팩 정확도 표, buffalo_sc는 주석 |
+| antelopev2 | ResNet100@Glint360K | 미확인 | | | | | 팩 수치 없음 |
+| (참고) R100 Glint360K 행 | | 90.659 | 89.488 | 94.285 | 93.434 | 72.528 | 깊이별 표. antelopev2와 같은 모델인지 미확인 |
+
+- 공개 수치로는 buffalo_l의 East Asian(74.96)이 팩 중 가장 높다. 모든 팩에서 East Asian이 Caucasian보다 약 20포인트 이상 낮다.
+- 미확인:
+  - MR-ALL과 인종 열의 지표 정의(예: 어떤 FAR에서의 TAR인지)와 벤치마크 이름. README에 정의가 없다.
+  - antelopev2의 인종별 수치, 그리고 그 인식 모델이 깊이별 표의 R100 Glint360K 행과 같은 파일인지.
+  - 팩 안의 ONNX 파일 이름(README에 없음).
+- 이 수치는 데이터셋 인종 레이블별 공개 벤치마크 결과다. 우리 데이터(UTKFace, 128px 생성 이미지)에서의 차이는 impostor 기준선으로 따로 본다.
+
+설치 방식 선택지 (결정: B):
+
+| 방식 | 새 의존성 | 장단점 |
+|---|---|---|
+| A. `insightface` 패키지 + buffalo_l | opencv-python, scipy, scikit-image, requests | 공식 경로 그대로다. opencv-contrib-python과 충돌하므로 평가용 가상환경을 따로 만들어야 한다 |
+| B. buffalo_l의 인식 ONNX(`w600k_r50.onnx`)만 onnxruntime으로 실행 | 없음(onnxruntime 1.22.0 설치됨) | 5점 정렬과 정규화를 직접 구현한다. 공식 구현과의 일치를 MiVOLO처럼 확인해야 하며, 그 확인에는 공식 패키지 소스가 필요하다. 5점은 이미 쓰는 MediaPipe 랜드마크에서 얻을 수 있다 |
+
+#### 4-7-1. 결정과 설계 (2026-12-03, 기획 담당자 결정, 구현 전 기록)
+
+- impostor 기준선 제안(4-7)을 쓰인 그대로 승인한다.
+- 모델 팩: buffalo_l. 공개된 인종 열(MR-ALL, African, Caucasian, South Asian, East Asian)이 무엇을 재는지는 출처(model_zoo README)에 정의되어 있지 않다. 수치는 정의가 없는 공개값으로만 인용한다.
+- 5점: MediaPipe에서 구하지 않고 팩의 얼굴 검출기 ONNX(SCRFD)를 onnxruntime으로 돌려 얻는다. ArcFace는 이 검출기의 5점으로 112px 정렬을 하므로, 같은 검출기를 써야 공식 구현과 맞출 수 있다.
+- 일치 확인: 임시 가상환경은 프로젝트 밖에 둔다. 일치 확인 스크립트와 기록한 결과는 저장소의 `eval/` 아래에 둔다. 얼굴 이미지와 임베딩은 커밋하지 않고 요약 수치만 남긴다. insightface는 어떤 requirements 파일에도 넣지 않는다.
+
+모델 파일 (2026-12-03 다운로드):
+- 출처: `https://github.com/deepinsight/insightface/releases/download/model-zoo/buffalo_l.zip`. SHA-256 `80ffe37d8a5940d59a7384c201a2a38d4741f2f3c51eef46ebb28218a7b0ca2f`는 GitHub 릴리스 API의 다이제스트와 같다.
+- 압축 안의 파일: genderage.onnx, 2d106det.onnx, det_10g.onnx, 1k3d68.onnx, w600k_r50.onnx.
+- 사용하는 파일(`ml/models/buffalo_l/`, 커밋 제외):
+  - `det_10g.onnx` SHA-256 `5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91`
+  - `w600k_r50.onnx` SHA-256 `4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43`
+- 패키지 소스: `insightface-2.1-py3-none-any.whl`(SHA-256 `dcd58ee79d99d689572477315f3149353afd65a36dc575f597cbb217a7bde399`)을 설치하지 않고 내려받아 읽었다.
+
+입력 규격 (패키지 소스 `model_zoo/scrfd.py`, `model_zoo/arcface_onnx.py`, `utils/face_align.py`, `app/face_analysis.py`에서 확인):
+- 입력 이미지: BGR uint8(OpenCV 방식).
+- 검출(SCRFD, det_10g): 출력 9개이므로 stride 8, 16, 32, 앵커 2개, 5점 포함.
+  - 이미지 비율을 유지한 채 det_size에 맞게 `cv2.resize`(기본 bilinear)하고, 왼쪽 위에 붙여 나머지를 0으로 채운다.
+  - `cv2.dnn.blobFromImage`로 (x − 127.5) / 128, BGR → RGB.
+  - 점수 0.5 이상만 남기고, 거리 출력에 stride를 곱해 상자와 5점을 복원한다. 점수 순(stable)으로 정렬한 뒤 NMS 0.4를 한다.
+- det_size: 2.1은 지정하지 않으면 (128, 128)과 (640, 640) 두 해상도로 검출해 후보를 합친 뒤 NMS를 한다(이전 버전의 기본값은 640 하나). 우리도 이 기본값을 쓴다(`prepare(ctx_id=-1)`, det_size 지정 없음).
+  - 확인(2026-12-03, insightface 2.1 휠 소스): `insightface/app/face_analysis.py` 35행 `DEFAULT_DET_SIZES = [(128, 128), (640, 640)]`, 216~219행 `prepare(self, ctx_id=0, det_thresh=0.5, det_size=None)`에서 det_size가 None이면(51행 `_is_auto_det_size`) `list(DEFAULT_DET_SIZES)`를 쓴다. `insightface/model_zoo/scrfd.py` 26행에도 같은 정의가 있다. 검출기는 762행에서 해상도마다 후보를 구하고, 777행에서 합친 뒤 784행에서 NMS를 한다. 단, 564~567행에 따라 입력 크기가 고정된 ONNX는 그 크기 하나만 쓴다. det_10g는 입력 높이·너비가 동적(`[1, 3, ?, ?]`)이므로 두 해상도가 적용된다. 따라서 "2.1 기본값"이라는 기술은 맞다.
+  - 바로잡음(2026-12-03, 일치 확인 전): 처음에는 640 하나로 고정하려 했다. 그런데 우리 구현을 일치 확인 표본에 처음 돌려 보니 30장 중 한 장도 검출되지 않았다. 정렬된 128px 얼굴 크롭을 640으로 키우면 얼굴이 화면을 꽉 채워 검출 점수가 0.06 아래에 머물렀다(첫 이미지 기준). 원래 크기 128에서는 0.765였다. 그래서 2.1 기본값으로 바꿨다. 일치 기준(4-7-2)은 바꾸지 않았다. 공식 경로에서도 같은 설정을 쓴다.
+- 정렬: 5점을 템플릿 `arcface_dst`((38.2946, 51.6963), (73.5318, 51.5014), (56.0252, 71.7366), (41.5493, 92.3655), (70.7299, 92.2041))에 유사 변환(skimage `SimilarityTransform.estimate`, Umeyama)으로 맞춘다. `cv2.warpAffine`(bilinear, 바깥 0)으로 112×112를 자른다.
+- 인식(w600k_r50): 입력 112×112. 그래프 앞 8개 노드에 Sub·Mul이 없으므로 정규화는 (x − 127.5) / 127.5다. BGR → RGB로 넣고, 출력 512차원 임베딩을 정규화하지 않은 채 돌려준다. 유사도는 코사인이다.
+- 얼굴 선택: 여러 얼굴이 검출되면 NMS 순서(점수 높은 순)의 첫 얼굴을 쓴다(`max_num=0`이면 공식 경로도 이 순서를 유지한다).
+- 실행: CPU(`ctx_id=-1`, CPUExecutionProvider). 공식 기본 provider 선택은 macOS에서 CoreML을 고를 수 있으므로 쓰지 않는다.
+
+#### 4-7-2. 공식 구현과의 일치 확인 기준 (2026-12-03, Claude 제안, 첫 실행 전 고정)
+
+- 구현: `eval/arcface.py`(onnxruntime만 사용). 일치 확인: `eval/arcface_parity.py`. 결과 요약: `eval/arcface_parity_result.txt`(커밋 대상, 얼굴 이미지와 임베딩은 포함하지 않음).
+- 표본: val, 시드 20, 30장. `ml/data.py`의 128px 경로를 BGR uint8로 바꾼 것을 두 경로에 똑같이 넣는다. 생성기 출력은 읽지 않는다. 정렬 검증에 쓴 val 시드 0~5와 겹치지 않는 시드를 골랐다.
+- 공식 경로: 프로젝트 밖 임시 가상환경에 insightface 2.1을 설치하고, `FaceAnalysis(name=<buffalo_l 폴더>, allowed_modules=['detection', 'recognition'], providers=['CPUExecutionProvider'])`, `prepare(ctx_id=-1)`(det_size 기본값)로 돌린다. 첫 얼굴의 5점, 검출 점수, 임베딩을 저장한다.
+- 합격 기준(모두 만족):
+  - 모든 이미지에서 얼굴 검출 여부가 같다.
+  - 5점 좌표 최대 차이 ≤ 0.01px.
+  - 이미지별 임베딩 코사인(우리, 공식)의 최솟값 ≥ 0.9999.
+  - 30장의 쌍별 코사인 유사도(435쌍) 최대 차이 ≤ 0.001.
+- 근거: 같은 ONNX 파일과 같은 onnxruntime 버전을 쓰므로, 남는 차이는 유사 변환 추정(skimage 대 numpy)과 OpenCV 빌드 차이뿐이어야 한다. 기준은 그 수준의 수치 오차만 허용하도록 엄격하게 두었다.
+
+#### 4-7-3. 일치 확인 결과 (2026-12-03, 기준 그대로 판정)
+
+판정: **통과.** `eval/arcface.py`(onnxruntime만 사용)는 공식 insightface 2.1과 같은 결과를 낸다.
+
+- 실행: `.venv/bin/python eval/arcface_parity.py --ours`, `<임시 가상환경>/bin/python eval/arcface_parity.py --official --pack <buffalo_l 폴더>`, `.venv/bin/python eval/arcface_parity.py --compare`.
+- 임시 가상환경: 프로젝트 밖(Claude 작업용 임시 폴더)에 만들었다. insightface 2.1, onnxruntime 1.22.0, numpy 2.5.5, opencv-python 5.1.0.95, onnx 1.23.2, scikit-image 0.26.0, scipy 1.18.1이며, onnxruntime, numpy, OpenCV 버전은 프로젝트와 같게 맞췄다. insightface는 프로젝트의 어떤 requirements 파일에도 넣지 않았다.
+- 공식 경로는 buffalo_l 팩 전체를 임시 폴더에 풀어 폴더 경로로 읽었다(다운로드 없음). 우리 경로는 `ml/models/buffalo_l/`의 두 파일만 쓴다.
+- 공식 실행 중 scikit-image 0.26의 경고가 나왔다: `SimilarityTransform.estimate`가 0.26부터 deprecated이고 2.2에서 제거될 예정이다. 우리 구현은 skimage를 쓰지 않으므로 영향이 없다.
+
+`eval/arcface_parity_result.txt` 내용 그대로:
+
+```
+ArcFace parity: eval/arcface.py (onnxruntime only) vs official insightface FaceAnalysis
+sample: val, seed 20, 30 images, 128 px path of ml/data.py as BGR uint8; buffalo_l det_10g + w600k_r50, default det sizes 128 and 640, CPU
+ours: onnxruntime 1.22.0, opencv 5.1.0, numpy 2.5.5
+official: {'insightface': '2.1', 'onnxruntime': '1.22.0', 'opencv': '5.1.0', 'numpy': '2.5.5', 'scikit-image': '0.26.0'}
+faces found: ours 30, official 30, same outcome on every image: True
+keypoints: max abs diff 0.000015 px (<= 0.01)
+detection score: max abs diff 1.19e-07 (reported only)
+embedding: cosine(ours, official) min 0.99999970 (>= 0.9999), max abs element diff 2.18e-03 (reported only)
+pairwise cosine similarity over 435 pairs: max abs diff 1.10e-04 (<= 0.001)
+pairwise similarity range (ours, reported only): min -0.1625, median 0.0069, max 0.1922
+RESULT: PASS
+```
+
+- 쌍별 유사도 범위(최소 −0.1625, 중앙값 0.0069, 최대 0.1922)는 val 실제 얼굴 30장, 서로 다른 이미지 쌍의 값이다. 보고만 하며, impostor 기준선은 승인된 설계대로 칸별로 따로 잰다.
+- 생성기 출력은 읽지 않았다.
+
+#### 4-7-4. 하네스 신원 지표 (2026-12-03, `eval/harness.py`, 생성기 측정 전)
+
+- 프레임마다 입력 얼굴과 생성 얼굴의 ArcFace 코사인 유사도를 잰다(`eval/arcface.py`, 128px 경로).
+- 생성 프레임에서 얼굴이 검출되지 않으면 검출 실패로 따로 센다. 유사도 평균에서 조용히 빼지 않는다. 칸마다 다음을 출력한다.
+  - 입력 얼굴 미검출 수
+  - 실패 프레임 수 / 전체 프레임 수
+  - 실패 프레임이 하나라도 있는 이미지 수
+  - 이 원시 개수는 10장 미만 칸에서도 출력한다. 유사도 요약(이미지별 평균·최솟값의 중앙값)만 10장 이상일 때 낸다.
+- 연령대 × 인종 칸별, 인종별(Asian 따로 표시), 전체로 보고한다. 전체 행에는 "인종을 합친 값이므로 인종 사이 비교 금지"를 붙인다. 기존 low confidence 표시를 칸에 붙인다.
+- 이미지별 CSV에 입력 검출 여부, 유사도 평균·최솟값, 미검출 프레임 수를, 프레임별 CSV에 검출 여부와 유사도를 저장한다.
+- smoke 체크포인트로 `--limit 1` 실행이 끝까지 도는 것만 확인했다. 출력 확인 중 전체 합계 줄의 값이 일부 보였으나 해석하지 않았다.
+
+#### 4-7-5. impostor 기준선 결과 (2026-12-03, val 원본, 생성기 출력 사용 안 함)
+
+- 실행: `.venv/bin/python eval/impostor_baseline.py`. 커밋 `4b1be85` 위의 미커밋 작업 트리에서 실행했다. 칸별 값은 `eval/results/impostor_baseline/cells.csv`, 상위 쌍은 `top_pairs.csv`에 저장했다(커밋 제외).
+- 원본 검출 실패: **1,897장 중 0장.**
+
+출력 그대로(경고 줄 제외):
+
+```
+impostor baseline: ArcFace buffalo_l cosine between different val originals in the same decade x race
+128 px path as in the harness; 1897 val images; summaries need >= 10 detected images
+high = pairs with cosine >= 0.5 (reporting only, not a same-person threshold)
+decade race     imgs undet  pairs  median     p95     p99     max  high
+20s    White     199     0  19701   0.011   0.115   0.168   0.686     4
+20s    Black     186     0  17205   0.017   0.143   0.208   1.000     5
+20s    Asian     133     0   8778   0.023   0.176   0.260   1.000    13
+20s    Indian    150     0  11175   0.024   0.159   0.229   0.679     6
+20s    Others     67     0   2211   0.012   0.133   0.199   0.599     2
+30s    White     175     0  15225   0.009   0.110   0.163   0.792     5
+30s    Black     126     0   7875   0.013   0.139   0.222   1.000    29
+30s    Asian      53     0   1378   0.017   0.143   0.197   0.698     3
+30s    Indian     72     0   2556   0.018   0.142   0.193   0.496     0
+30s    Others     28     0    378   0.014   0.124   0.190   0.261     0
+40s    White     112     0   6216   0.007   0.111   0.155   0.320     0
+40s    Black      42     0    861   0.016   0.145   0.363   0.747     9
+40s    Asian      16     0    120   0.025   0.115   0.207   0.232     0
+40s    Indian     43     0    903   0.025   0.173   0.238   0.312     0
+40s    Others     12     0     66   0.003   0.127   0.186   0.218     0
+50s    White     137     0   9316   0.010   0.117   0.163   0.649     6
+50s    Black      31     0    465   0.021   0.149   0.191   0.269     0
+50s    Asian      12     0     66   0.029   0.141   0.183   0.234     0
+50s    Indian     45     0    990   0.020   0.164   0.223   0.321     0
+50s    Others      6     0  detected 6 < 10, not summarized
+60s    White      85     0   3570   0.014   0.117   0.167   0.688     4
+60s    Black      20     0    190   0.025   0.156   0.224   0.258     0
+60s    Asian      10     0     45   0.022   0.139   0.244   0.320     0
+60s    Indian     16     0    120   0.022   0.164   0.217   0.287     0
+60s    Others      1     0  detected 1 < 10, not summarized  [alignment low confidence]
+70s    White      48     0   1128   0.006   0.116   0.177   0.273     0
+70s    Black       9     0  detected 9 < 10, not summarized  [alignment low confidence]
+70s    Asian       8     0  detected 8 < 10, not summarized
+70s    Indian      5     0  detected 5 < 10, not summarized
+70s    Others      0     0  detected 0 < 10, not summarized
+80s    White      37     0    666   0.027   0.168   0.261   0.671     2
+80s    Black       4     0  detected 4 < 10, not summarized  [alignment low confidence]
+80s    Asian       7     0  detected 7 < 10, not summarized  [alignment low confidence]
+80s    Indian      2     0  detected 2 < 10, not summarized
+80s    Others      0     0  detected 0 < 10, not summarized
+
+per race, pooled over all within-cell pairs (every cell with >= 2 detected images)
+race            imgs undet  pairs  median     p95     p99     max  high
+White            793     0  55822   0.010   0.115   0.166   0.792    21
+Black            418     0  26638   0.016   0.143   0.212   1.000    43
+Asian            239     0  10436   0.023   0.172   0.255   1.000    16  (main audience, always reported separately)
+Indian           333     0  15755   0.023   0.158   0.225   0.679     6
+Others           114     0   2670   0.012   0.130   0.200   0.599     2
+
+undetected val originals: 0 of 1897
+wrote /Users/m2nwo079/Desktop/browser-face-aging/eval/results/impostor_baseline/cells.csv and /Users/m2nwo079/Desktop/browser-face-aging/eval/results/impostor_baseline/top_pairs.csv
+```
+
+- 읽는 법: 생성기의 신원 점수는 같은 연령대 × 인종 칸의 p95, p99와 비교한다. 다른 인종의 기준선과 비교하지 않는다.
+- 중앙값은 모든 칸에서 0.003~0.029, p99는 0.155~0.363이다.
+- 최댓값이 1.000인 칸이 세 개 있다(20대 Black, 20대 Asian, 30대 Black). 상위 쌍 CSV에서 코사인 0.999 이상인 쌍은 4개다(30대 Black 2, 20대 Black 1, 20대 Asian 1). val 안에 같은 이미지나 같은 사람이 다른 파일 이름으로 들어 있을 수 있다(미확인). 같은 사람인지는 `top_pairs.csv`를 사람이 보고 판단한다.
+- 30대 Black은 0.5 이상인 쌍이 29개로 다른 칸보다 많고, 40대 Black은 p99가 0.363으로 가장 높다. 같은 사람이 여러 장 있으면 이렇게 될 수 있지만 원인은 확인하지 않았다.
+- Asian 칸의 중앙값과 p99는 White보다 높은 편이다(인종별 합계 p99: Asian 0.255, White 0.166). 같은 기준선을 인종 사이에 쓰면 안 된다는 4-7 규칙과 맞는 양상이다.
+
 
 - [ ] 서비스 나이 범위 (연령대 분포와 연령대별 평가 후 결정, 현재 자리표시 20~69)
 - [x] 학습 나이 범위 20~89세와 정규화 공식 (3절)
@@ -1017,3 +1248,506 @@ wrote /Users/m2nwo079/Desktop/browser-face-aging/eval/results/alignment/alignmen
   - 잔여: 70대 Black의 크기 중앙값은 S3 2.081%, S0 2.049%다. 80대 Black의 크기 중앙값도 S3 3.982%, S0 3.229%다.
   - 나이 차이: 80대 Indian(n 2)은 S3 2.479년, S0 0.793년이다. 40대 Asian은 S3 1.140년, S0 0.979년이다.
 - 한계: 이 칸들은 시드 0 표본 전체이며, 시드 0은 S0 실패 원인 분석에 쓰였다(6-6-4 주의 사항). 칸당 n이 작아 p95와 칸별 값의 흔들림이 크다.
+
+#### 6-6-6. 이후 규칙과 관찰 항목 (2026-12-03, 기획 담당자)
+
+- 최소 표본 수 규칙: 6-6-4의 low confidence 규칙에는 최소 표본 수가 없어서 n이 1인 칸(60대 Others)까지 표시되었다. 신중한 쪽으로 틀린 것이므로 표시는 그대로 둔다. 앞으로 새로 만드는 칸별 규칙에는 반드시 최소 표본 수를 넣는다.
+- 관찰 항목: 보충 측정(6-6-5)에서 Asian 세 칸(40대 n 16, 60대 n 10, 80대 n 7)의 MiVOLO 나이 차이가 1.0년을 넘었고 대부분 양수였다(+0.454, +0.738, +1.018). n이 작고 원인은 확인하지 않았다. 주 사용자가 한국인이므로, 모든 생성기 평가에서 Asian 칸을 따로 보고한다.
+
+## 7. 데이터 중복 점검 (2026-12-03)
+
+impostor 기준선(4-7-5)에서 코사인 1.000인 쌍이 나왔다. 같은 이미지가 분할(train, val, test)을 넘어 들어 있으면 데이터 누수다. 바꾸기 전에 먼저 조사한다.
+
+### 7-1. 방법과 임계값 (제안, 실행 전 고정)
+
+- 대상: 분할 CSV(`ml/outputs/split/utkface_split.csv`)의 18,943장 전부(train 15,149, val 1,897, test 1,897). 원본 데이터는 읽기만 한다.
+- 완전 중복: 정렬본 파일(200×200)을 디코딩한 RGB 픽셀 배열의 SHA-256이 같은 이미지. 파일 바이트가 아니라 픽셀을 비교하므로, 다시 저장했지만 픽셀이 같은 경우도 잡는다.
+- 유사 중복: ArcFace(buffalo_l, `eval/arcface.py`) 임베딩의 코사인이 **0.5 이상**인 모든 쌍. 칸이나 분할과 관계없이 모든 쌍을 비교한다. 같은 사람이 다른 나이나 레이블로 들어 있어도 잡기 위해서다.
+  - 근거: val 칸 안의 impostor 기준선에서 p99는 모든 칸에서 0.363 이하였다(4-7-5). 0.5는 그보다 충분히 높다. 또 val 칸 안 쌍 약 11만 개 중 0.5 이상은 88쌍(약 0.08%)이라 사람이 볼 수 있는 규모다. 같은 사람인지는 사람이 라벨로 판단하므로, 놓치지 않는 쪽(낮은 임계값)을 택했다. 0.5는 검증된 같은 사람 판정 기준이 아니다.
+  - 예비 규칙: 0.5 이상 쌍이 3,000개를 넘으면 쌍 이미지를 만들지 않는다. 대신 0.5, 0.6, 0.7, 0.8, 0.9 이상의 쌍 수를 보고하고 결정을 받는다.
+- 임베딩 경로: 128px 경로(`ml/data.py` → BGR uint8 → `eval/arcface.py`)에서 검출 해상도를 128 하나만 쓴다.
+  - 기본 경로(128과 640)는 장당 313ms, 128만 쓰면 115ms였다(train 50장). 50장 모두 임베딩이 비트 단위로 같았다.
+  - 실행 중에 고정 표본 200장(시드 0)을 기본 경로로도 돌려, 임베딩이 같은지 다시 확인하고 보고한다.
+  - 하네스와 impostor 기준선은 기본 경로를 그대로 쓴다.
+- 보고: 완전 중복과 유사 중복 각각에 대해 분할 안(train, val, test)과 분할 사이(train-val, train-test, val-test)의 쌍 수를 낸다. 다른 분할에 짝이 있는 val·test 이미지 수도 낸다. 인종별로는 원시 개수만 내며, 칸별 비율 같은 요약은 최소 표본 수(10) 이상일 때만 낸다.
+- 검토용 출력(커밋 제외, `eval/results/duplicates/`): 유사 중복 쌍마다 두 정렬본을 나란히 붙인 이미지를 만든다. 라벨 열이 빈 CSV도 함께 만든다. 라벨 값은 same photo, same person, different person 중 하나이며 기획 담당자가 채운다.
+- impostor 검토(4-7-5의 0.5 이상 쌍): val 칸 안 쌍 중 0.5 이상인 모든 쌍도 같은 형식으로 저장한다. 이번 실행의 임베딩으로 다시 센 칸별 0.5 이상 쌍 수가 4-7-5 결과(합계 88)와 같은지 확인한다.
+
+### 7-2. 정책 제안 (제안, 기획 담당자 결정 전)
+
+- 분할은 그대로 고정한다. MiVOLO 수용 측정(4-6-1)과 정렬 검사(6장)가 현재 val 분할에서 측정되었기 때문이다.
+- 생성기 평가 제외 목록을 만든다. train 이미지와 중복으로 확인된 val·test 이미지는 val과 test 평가에서 뺀다. "확인"은 기획 담당자의 라벨이 same photo 또는 same person인 경우를 말하며, 완전 중복은 라벨과 같은 뜻으로 본다(제안).
+- 이미 끝난 측정은 다시 하지 않는다. 각 측정에 중복이 몇 장 들어 있었는지 기록한다(4-6-1 수용 측정, 6-3·6-6 정렬 판정과 보충 측정, 4-7-5 impostor 기준선).
+- impostor 기준선: 기획 담당자가 same person으로 라벨한 쌍은 기준선에서 빼고, 라벨이 끝난 뒤 다시 계산한다.
+
+### 7-3. 결과 (2026-12-03, 실행 `eval/duplicate_check.py`, 커밋 전 작업 트리)
+
+출력 그대로(경고 줄 제외):
+
+```
+duplicate check over 18943 images: train 15149, val 1897, test 1897
+path check: 200 of 200 sampled embeddings identical to the default detector sizes
+undetected faces: train 5, val 0, test 1
+
+exact duplicates (same decoded pixels): 344 pairs
+  train          223
+  val              5
+  test             3
+  train-val       50
+  train-test      55
+  val-test         8
+  val images with a train partner: 45  (White 22, Black 11, Asian 2, Indian 7, Others 3)
+  test images with a train partner: 50  (White 15, Black 7, Asian 7, Indian 15, Others 6)
+
+near duplicates (ArcFace cosine >= 0.5, exact pairs included): 16051 pairs
+  train         9589
+  val            234
+  test           183
+  train-val     3004
+  train-test    2607
+  val-test       434
+  val images with a train partner: 605  (White 213, Black 155, Asian 105, Indian 91, Others 41)
+  test images with a train partner: 586  (White 210, Black 142, Asian 90, Indian 103, Others 41)
+  pairs at cosine >= 0.5: 16051
+  pairs at cosine >= 0.6: 8519
+  pairs at cosine >= 0.7: 3069
+  pairs at cosine >= 0.8: 1127
+  pairs at cosine >= 0.9: 838
+  pairs at cosine >= 0.99: 370
+
+16051 pairs exceed 3000: review images not written (7-1 fallback rule).
+
+impostor review: 88 within-cell val pairs at >= 0.5; per-cell counts match 4-7-5 summarized cells: True 
+  (4-7-5 counts cover only cells with >= 10 detected images; smaller cells are listed here too)
+wrote 88 pairs to /Users/m2nwo079/Desktop/browser-face-aging/eval/results/impostor_review/pairs and /Users/m2nwo079/Desktop/browser-face-aging/eval/results/impostor_review/impostor_review.csv
+```
+
+- 완전 중복만으로도 분할 사이 누수가 있다: train-val 50쌍, train-test 55쌍, val-test 8쌍. train에 완전 중복 짝이 있는 이미지는 val 45장, test 50장이다.
+- 유사 중복(0.5 이상)은 16,051쌍으로 7-1 예비 규칙의 3,000을 넘었다. 그래서 검토 이미지를 만들지 않았다. 임계값별 쌍 수는 0.7 이상 3,069, 0.8 이상 1,127, 0.9 이상 838, 0.99 이상 370이다.
+- 128 전용 경로 확인: 200장 모두 기본 경로와 임베딩이 같았다.
+- impostor 검토: val 칸 안 0.5 이상 88쌍이며, 칸별 수가 4-7-5와 모두 같다. 검토 이미지와 라벨 CSV는 `eval/results/impostor_review/`에 있다(커밋 제외).
+- 이미 끝난 측정에 들어 있는 중복 수(7-2)는 아직 세지 않았다.
+- 결정 필요: 유사 중복 검토 범위(임계값). 예: 0.8 이상 1,127쌍은 3,000 이하다.
+
+### 7-4. 결정과 후속 작업 (2026-12-03, 기획 담당자)
+
+결정:
+- 분할은 그대로 고정한다(승인).
+- train 이미지와 중복으로 확인된 val·test 이미지는 제외 목록으로 생성기 평가에서 뺀다(승인).
+- 끝난 측정은 다시 하지 않는다. 측정마다 중복이 몇 장 들어 있었는지 기록한다(승인).
+- 같은 사람의 다른 사진은 빼지 않는다. 한계로 기록한다. 대신 train에 같은 사람 짝이 없는 val·test 부분집합에서 생성기 결과를 따로 보고하는 진단을 둔다.
+- train 안의 중복은 학습 데이터 로더에서만 정리한다. 중복 묶음마다 정해진 규칙으로 한 장만 남긴다. 정렬 템플릿(6-3-8)은 다시 만들지 않고, train 중복을 포함했다는 사실과 그 수를 기록한다.
+- 유사 중복 검토는 모든 쌍 대신 코사인 구간별 층화 표본으로 한다. 라벨이 끝나면 구간별 구성을 보고하고, 기획 담당자가 "같은 사진"으로 볼 구간 규칙을 정한다.
+- impostor 검토 88쌍(`eval/results/impostor_review/`)은 그대로 두고, 구간 표본과 함께 라벨한다.
+
+구간별 검토 표본 (`.venv/bin/python eval/duplicate_followup.py --bands`, 분할 사이 쌍만, 구간마다 30쌍, 시드 0):
+
+| 구간(코사인) | 분할 사이 쌍 | 표본 | 표본 중 픽셀 완전 일치 |
+|---|---|---|---|
+| ≥ 0.99 | 124 | 30 | 27 |
+| 0.9~0.99 | 152 | 30 | 0 |
+| 0.8~0.9 | 94 | 30 | 0 |
+| 0.7~0.8 | 743 | 30 | 0 |
+| 0.5~0.7 | 4,932 | 30 | 0 |
+
+- 분할 사이 쌍 합계 6,045는 7-3의 train-val 3,004, train-test 2,607, val-test 434를 합한 수와 같다.
+- 출력: `eval/results/duplicates/band_review/pairs/`(나란히 붙인 이미지)와 `band_review.csv`(라벨 열이 비어 있음). 커밋하지 않는다.
+
+끝난 측정에 들어 있던 완전 중복 (`.venv/bin/python eval/duplicate_followup.py --counts`, 픽셀이 같은 경우만 셈. 유사 중복은 구간 규칙이 정해진 뒤 센다):
+
+| 측정 | 이미지 | train에 같은 이미지 있음 | 어딘가에 같은 이미지 있음 | 측정 안의 중복 쌍 |
+|---|---|---|---|---|
+| 4-6-1 MiVOLO 수용 측정 (val 전체) | 1,897 | 45 | 63 | 5 |
+| 4-7-5 impostor 기준선 (val 전체) | 1,897 | 45 | 63 | 5 |
+| 6-3-5 정렬 S0 (val 시드 0) | 508 | 17 | 20 | 0 |
+| 6-6-3 정렬 S3 판정 (val 시드 1) | 356 | 7 | 9 | 0 |
+| 6-6-5 보충 14칸 (val 시드 0 일부) | 128 | 1 | 2 | 0 |
+| 6-5, 6-5-6 일치 확인 (val 30장) | 30 | 0 | 0 | 0 |
+| 4-7-3 ArcFace 일치 확인 (val 시드 20, 30장) | 30 | 0 | 0 | 0 |
+| 6-3-8 템플릿 (train 시드 10) | 2,800 | 90 | 108 | 16 |
+| 6-3-8 선택 (train 시드 11) | 440 | 14 | 15 | 0 |
+| 6-3-8 확인 (train 시드 12) | 413 | 13 | 14 | 0 |
+
+- train 표본에서 "train에 같은 이미지 있음"은 다른 train 이미지와 픽셀이 같은 경우다.
+- 정렬 템플릿(시드 10)에는 다른 train 이미지와 픽셀이 같은 이미지가 90장, 표본 안의 중복 쌍이 16개 들어 있다. 결정에 따라 템플릿은 다시 만들지 않는다.
+- 6-3 정렬 판정과 MiVOLO 수용 측정은 원본과 공식 정렬본, 또는 원본과 레이블을 비교하는 측정이다. 중복이 train에 있어도 학습한 모델을 쓰지 않으므로 누수의 영향은 없다고 본다(추정). 중복만큼 같은 얼굴이 두 번 세어졌을 수는 있다.
+
+구간 규칙이 정해진 뒤 할 일(아직 하지 않음):
+- 평가 제외 목록(train과 중복인 val·test 이미지)을 만든다.
+- train 로더의 중복 정리 규칙을 정한다(제안: 묶음마다 파일 이름 정렬 순서의 첫 장을 남긴다).
+- same person 진단 부분집합을 정의한다.
+- 유사 중복을 포함한 측정별 중복 수를 다시 센다.
+
+### 7-5. 라벨 정의와 라벨링 도구 (2026-12-03, 라벨링 전 기록)
+
+라벨 정의 (기획 담당자 결정, 라벨링 페이지에도 그대로 표시):
+- same photo: 같은 촬영본. 크기, 크롭, 압축, 색, 좌우 반전이 달라도 같은 사진이면 여기에 넣는다.
+- same person: 같은 사람의 다른 촬영본.
+- different person: 다른 사람.
+- unsure: 판단할 수 없음. 따로 세며, 다른 라벨에 합치지 않는다.
+
+도구 (`eval/labeling/`, 제품 UI와 분리):
+- 대상: 구간 표본 150쌍(`band_review.csv`)과 impostor 검토 88쌍(`impostor_review.csv`), 합계 238쌍.
+- 순서: 두 파일을 합쳐 고정 시드(0)로 섞는다.
+- 표시: 나란히 붙인 이미지만 보여 준다. 판단에 영향을 주지 않도록 유사도, 구간, 출처 파일, 파일 이름(나이와 인종이 들어 있음)은 숨긴다.
+- 조작: 키 1~4로 라벨, ←(또는 Backspace)로 이전, →(또는 S)로 건너뛰기.
+- 저장: 라벨마다 `eval/results/labeling/progress.json`(커밋 제외)에 저장하므로, 멈췄다가 이어서 할 수 있다. 내보내기 버튼을 누르면 두 CSV의 라벨 열에 기록한다.
+- 서버: Python 표준 라이브러리만 쓰고 127.0.0.1에만 바인딩한다. 이미지는 두 CSV에 적힌 경로만 내보낸다.
+- 라벨 값은 기획 담당자만 채운다.
+
+### 7-6. 라벨 결과와 구간 규칙 제안 (2026-12-03)
+
+라벨은 기획 담당자가 238쌍 모두에 붙였다(빈 라벨 0). 라벨 정의는 7-5다.
+
+구간 표본 라벨 구성 (분할 사이 쌍, 구간마다 30쌍; 괄호 안은 비율):
+
+| 구간 | same photo | same person | different person | unsure | same photo 비율의 95% 구간(Clopper-Pearson) |
+|---|---|---|---|---|---|
+| ≥ 0.99 | 30 (1.000) | 0 | 0 | 0 | 0.884~1.000 |
+| 0.9~0.99 | 29 (0.967) | 1 (0.033) | 0 | 0 | 0.828~0.999 |
+| 0.8~0.9 | 16 (0.533) | 14 (0.467) | 0 | 0 | 0.343~0.717 |
+| 0.7~0.8 | 3 (0.100) | 14 (0.467) | 13 (0.433) | 0 | 0.021~0.265 |
+| 0.5~0.7 | 0 | 6 (0.200) | 22 (0.733) | 2 (0.067) | 0.000~0.116 |
+
+- ≥ 0.99 구간 30쌍 중 픽셀 완전 일치는 27쌍이고, 나머지 3쌍도 same photo로 라벨되었다.
+- 0.8 이상 90쌍에는 different person이 없다.
+
+#### 7-6-1. 제안: 분할 사이 쌍을 same photo로 볼 구간 규칙 (제안, 기획 담당자 결정 전, 목록은 만들지 않음)
+
+- 픽셀 완전 일치는 구간과 관계없이 same photo로 본다.
+- 코사인 ≥ 0.9(276쌍)는 same photo로 본다. 표본 60쌍 중 59쌍이 same photo였고, 나머지 1쌍도 same person이었다. 따라서 잘못 들어가더라도 같은 사람이다.
+- 코사인 0.8~0.9(94쌍)는 자동으로 정하지 않는다. 표본에서 same photo와 same person이 반씩 섞였다(different person 0). 남은 64쌍을 사람이 라벨해 same photo만 넣는 것을 제안한다. 대안은 94쌍 전부를 same photo로 보는 것이다. 이 경우 같은 사람의 다른 사진 약 절반도 평가에서 빠진다. 같은 사람은 빼지 않는다는 결정(7-4)과 어긋난다.
+- 코사인 0.8 미만은 same photo로 보지 않는다. 다만 0.7~0.8 표본에서 30쌍 중 3쌍이 same photo였다. 이 비율대로라면 743쌍 중 약 74쌍(95% 구간으로 약 16~197쌍)이 빠질 수 있다. 이는 한계로 기록한다. 더 줄이려면 0.7~0.8 전체를 라벨해야 한다.
+- same person 진단 부분집합(7-4)에도 같은 표본을 참고할 수 있다. 0.8 이상은 표본 전부가 같은 사람이었다(same photo 또는 same person). 0.7~0.8은 57%, 0.5~0.7은 20%였다. 정의는 구간 규칙이 정해진 뒤 따로 제안한다.
+
+#### 7-6-2. impostor 검토 라벨과 기준선 재계산
+
+impostor 검토 88쌍 라벨(연령대 × 인종): 합계 different person 56, same person 23, same photo 6, unsure 3.
+
+| 칸 | same photo | same person | different person | unsure |
+|---|---|---|---|---|
+| 20대 Asian | 1 | 2 | 9 | 1 |
+| 20대 Black | 1 | 1 | 3 | 0 |
+| 20대 Indian | 0 | 3 | 3 | 0 |
+| 20대 Others | 0 | 0 | 2 | 0 |
+| 20대 White | 0 | 0 | 4 | 0 |
+| 30대 Asian | 0 | 2 | 1 | 0 |
+| 30대 Black | 3 | 5 | 21 | 0 |
+| 30대 White | 0 | 1 | 4 | 0 |
+| 40대 Black | 0 | 2 | 6 | 1 |
+| 50대 White | 0 | 4 | 1 | 1 |
+| 60대 White | 0 | 3 | 1 | 0 |
+| 80대 White | 1 | 0 | 1 | 0 |
+
+- 칸마다 표본이 10쌍 미만인 칸이 많으므로 비율은 내지 않고 개수만 적는다.
+- 재계산: same photo 또는 same person으로 라벨된 29쌍을 빼고 다시 계산했다(`.venv/bin/python eval/duplicate_followup.py --impostor`). unsure 3쌍은 빼지 않고 따로 셌다.
+- 임베딩은 중복 점검 때 저장한 128 전용 경로의 것을 썼다. 이 임베딩으로 다시 계산한 기존 값이 4-7-5 `cells.csv`와 모든 칸에서 같았다(쌍 수, 중앙값, p99, 최댓값).
+
+출력 그대로:
+
+```
+impostor baseline: old (4-7-5) vs new (review pairs labeled same photo or same person removed)
+removed pairs 29, unsure pairs kept 3; cells need >= 10 detected images
+decade race          pairs  median     p95     p99     max  high  removed  unsure
+20s    Asian    old   8778   0.023   0.176   0.260   1.000    13
+                new   8775   0.023   0.175   0.259   0.684    10        3       1
+20s    Black    old  17205   0.017   0.143   0.208   1.000     5
+                new  17203   0.017   0.143   0.208   0.645     3        2       0
+20s    Indian   old  11175   0.024   0.159   0.229   0.679     6
+                new  11172   0.024   0.159   0.228   0.629     3        3       0
+20s    Others   old   2211   0.012   0.133   0.199   0.599     2
+                new   2211   0.012   0.133   0.199   0.599     2        0       0
+20s    White    old  19701   0.011   0.115   0.168   0.686     4
+                new  19701   0.011   0.115   0.168   0.686     4        0       0
+30s    Asian    old   1378   0.017   0.143   0.197   0.698     3
+                new   1376   0.017   0.142   0.194   0.639     1        2       0
+30s    Black    old   7875   0.013   0.139   0.222   1.000    29
+                new   7867   0.013   0.138   0.214   0.752    21        8       0
+30s    Indian   old   2556   0.018   0.142   0.193   0.496     0
+                new   2556   0.018   0.142   0.193   0.496     0        0       0
+30s    Others   old    378   0.014   0.124   0.190   0.261     0
+                new    378   0.014   0.124   0.190   0.261     0        0       0
+30s    White    old  15225   0.009   0.110   0.163   0.792     5
+                new  15224   0.009   0.110   0.163   0.792     4        1       0
+40s    Asian    old    120   0.025   0.115   0.207   0.232     0
+                new    120   0.025   0.115   0.207   0.232     0        0       0
+40s    Black    old    861   0.016   0.145   0.363   0.747     9
+                new    859   0.015   0.140   0.212   0.714     7        2       1
+40s    Indian   old    903   0.025   0.173   0.238   0.312     0
+                new    903   0.025   0.173   0.238   0.312     0        0       0
+40s    Others   old     66   0.003   0.127   0.186   0.218     0
+                new     66   0.003   0.127   0.186   0.218     0        0       0
+40s    White    old   6216   0.007   0.111   0.155   0.320     0
+                new   6216   0.007   0.111   0.155   0.320     0        0       0
+50s    Asian    old     66   0.029   0.141   0.183   0.234     0
+                new     66   0.029   0.141   0.183   0.234     0        0       0
+50s    Black    old    465   0.021   0.149   0.191   0.269     0
+                new    465   0.021   0.149   0.191   0.269     0        0       0
+50s    Indian   old    990   0.020   0.164   0.223   0.321     0
+                new    990   0.020   0.164   0.223   0.321     0        0       0
+50s    White    old   9316   0.010   0.117   0.163   0.649     6
+                new   9312   0.010   0.117   0.161   0.627     2        4       1
+60s    Asian    old     45   0.022   0.139   0.244   0.320     0
+                new     45   0.022   0.139   0.244   0.320     0        0       0
+60s    Black    old    190   0.025   0.156   0.224   0.258     0
+                new    190   0.025   0.156   0.224   0.258     0        0       0
+60s    Indian   old    120   0.022   0.164   0.217   0.287     0
+                new    120   0.022   0.164   0.217   0.287     0        0       0
+60s    White    old   3570   0.014   0.117   0.167   0.688     4
+                new   3567   0.014   0.117   0.165   0.688     1        3       0
+70s    White    old   1128   0.006   0.116   0.177   0.273     0
+                new   1128   0.006   0.116   0.177   0.273     0        0       0
+80s    White    old    666   0.027   0.168   0.261   0.671     2
+                new    665   0.027   0.167   0.249   0.594     1        1       0
+
+per race, pooled over within-cell pairs
+White           old  55822   0.010   0.115   0.166   0.792    21
+                new  55813   0.010   0.115   0.166   0.792    12
+Black           old  26638   0.016   0.143   0.212   1.000    43
+                new  26626   0.016   0.143   0.210   0.752    31
+Asian           old  10436   0.023   0.172   0.255   1.000    16  (main audience)
+                new  10431   0.023   0.171   0.252   0.684    11
+Indian          old  15755   0.023   0.158   0.225   0.679     6
+                new  15752   0.023   0.158   0.225   0.629     3
+Others          old   2670   0.012   0.130   0.200   0.599     2
+                new   2670   0.012   0.130   0.200   0.599     2
+
+cached embeddings reproduce 4-7-5 cells.csv (pairs, median, p99, max): True
+```
+
+- 최댓값 1.000이던 세 칸(20대 Asian, 20대 Black, 30대 Black)은 각각 0.684, 0.645, 0.752가 되었다. 40대 Black의 p99는 0.363에서 0.212로 내려갔다.
+- 중앙값과 p95는 거의 바뀌지 않았다. 바뀐 것은 주로 상위 꼬리(p99, 최댓값)다.
+- 새 값을 생성기 신원 점수의 기준선으로 쓸지는 기획 담당자가 정한다. unsure 3쌍의 처리도 기획 담당자가 정한다.
+
+### 7-7. 결정과 0.8~0.9 구간 전체 라벨 준비 (2026-12-03, 기획 담당자)
+
+결정:
+- 구간 규칙 승인: 픽셀 완전 일치와 코사인 0.9 이상인 분할 사이 쌍은 same photo로 본다. 0.8 미만은 기본적으로 same photo로 보지 않는다.
+- 0.8~0.9 구간의 남은 64쌍은 기획 담당자가 라벨한다.
+- 0.7~0.8 구간은 한계로 받아들이기 전에, 이미지 수준의 same photo 판별을 먼저 제안하고 검증한다(라벨이 끝난 뒤 진행).
+- 새 impostor 기준선(7-6-2)을 생성기 신원 평가에 채택한다. unsure 3쌍은 포함한 채로 두고 그 수를 기록한다. 포함하면 기준선이 높아지는 쪽이라 엄격한 쪽으로 틀린다.
+
+0.8~0.9 남은 쌍 준비:
+- `.venv/bin/python eval/duplicate_followup.py --band-rest`로 만들었다. 0.8~0.9 분할 사이 쌍 94개 중 구간 표본(30쌍)에 없는 64쌍이다. 출력은 `eval/results/duplicates/band_08_09_rest/`(나란히 붙인 이미지와 빈 라벨 CSV, 커밋 제외)다.
+- 라벨링 페이지에 `--set band-rest` 세트를 추가했다. 라벨 정의, 숨기는 항목(유사도, 구간, 출처, 파일 이름), 고정 시드(0) 섞기, 키 조작은 7-5와 같다. 진행 상황은 `eval/results/labeling/progress_band_08_09_rest.json`에 따로 저장한다. 기존 세트(`--set review`, 기본값)의 238개 라벨은 그대로다.
+
+### 7-8. 0.8~0.9 구간 전체 구성과 픽셀 수준 same photo 판별 (2026-12-03, 결정 전)
+
+0.8~0.9 구간 전체 라벨 구성 (기획 담당자 라벨):
+
+| 묶음 | 쌍 | same photo | same person | different person | unsure |
+|---|---|---|---|---|---|
+| 처음 표본 | 30 | 16 (0.533) | 14 (0.467) | 0 | 0 |
+| 남은 쌍 | 64 | 25 (0.391) | 39 (0.609) | 0 | 0 |
+| 합계 | 94 | 41 (0.436) | 53 (0.564) | 0 | 0 |
+
+- 남은 64쌍 중 픽셀 완전 일치는 0쌍이다.
+
+제안한 지표 (`.venv/bin/python eval/duplicate_followup.py --pixel`):
+- NCC: 정렬본을 회색조로 바꿔 64px로 줄이고(면적 평균), 가우시안 흐림(σ 1, 5×5)을 건 뒤 가운데 48×48(전체의 75%)에서 정규화 상호상관을 구한다. 한쪽을 좌우 반전한 값과 비교해 큰 값을 쓴다.
+- 근거:
+  - 정규화 상호상관은 밝기와 대비(색 차이)에 영향을 받지 않는다.
+  - 64px로 줄이고 흐리면 JPEG 압축 잡음과 1~2px 어긋남이 흡수된다.
+  - 가운데만 쓰면 크롭 차이로 바뀌는 가장자리 배경이 빠진다.
+  - 반전과 비교해 큰 값을 쓰면 좌우 반전된 같은 사진을 잡는다.
+  - 같은 사진은 표정과 머리카락까지 같아 1에 가까워야 한다. 다른 촬영본은 표정, 조명, 자세가 달라 낮아질 것이라는 가정이다.
+- 비교용으로 기존 128px 회색조 SSIM(반전 포함 최댓값)도 함께 쟀다.
+- 대상: 라벨된 0.7~0.9 쌍 124개(0.8~0.9 94쌍, 0.7~0.8 30쌍). 임계값은 정하지 않았다.
+
+출력 그대로:
+
+```
+labeled pairs at cosine 0.7-0.9: 124  same photo 44, same person 67, different person 13, unsure 0
+
+NCC (proposed): 64 px gray, light blur, central 48x48, max with mirror
+  label                n     min      p5  median     p95     max
+  same photo          44  -0.057   0.631   0.995   0.999   0.999
+  same person         67   0.172   0.397   0.795   0.934   0.999
+  different person    13   0.143   0.193   0.628   0.829   0.857
+  AUC same photo vs same person: 0.840
+  same-photo pairs at or below the highest same-person score (0.999): 42 of 44
+  same-person pairs at or above the lowest same-photo score (-0.057): 67 of 67
+  histogram (lower bin edge: same photo / same person / different person)
+    0.10    0 /   0 /   1
+    0.15    0 /   1 /   0
+    0.20    0 /   1 /   1
+    0.30    0 /   1 /   1
+    0.35    0 /   1 /   0
+    0.45    0 /   1 /   0
+    0.50    0 /   5 /   1
+    0.55    1 /   2 /   2
+    0.60    1 /   4 /   1
+    0.65    2 /   6 /   0
+    0.70    0 /   3 /   2
+    0.75    1 /   9 /   1
+    0.80    3 /   8 /   2
+    0.85    2 /  12 /   1
+    0.90    2 /  11 /   0
+    0.95   31 /   2 /   0
+    below 0: 1
+
+SSIM 128 px gray (comparison), max with mirror
+  label                n     min      p5  median     p95     max
+  same photo          44   0.310   0.436   0.884   0.940   0.943
+  same person         67   0.305   0.338   0.517   0.696   0.944
+  different person    13   0.219   0.290   0.412   0.563   0.564
+  AUC same photo vs same person: 0.843
+  same-photo pairs at or below the highest same-person score (0.944): 44 of 44
+  same-person pairs at or above the lowest same-photo score (0.310): 66 of 67
+  histogram (lower bin edge: same photo / same person / different person)
+    0.20    0 /   0 /   1
+    0.30    2 /   6 /   1
+    0.35    0 /   5 /   3
+    0.40    2 /   6 /   3
+    0.45    1 /  11 /   3
+    0.50    3 /  18 /   0
+    0.55    2 /  13 /   2
+    0.60    2 /   2 /   0
+    0.65    2 /   3 /   0
+    0.70    3 /   0 /   0
+    0.75    2 /   0 /   0
+    0.80    2 /   0 /   0
+    0.85    6 /   1 /   0
+    0.90   17 /   2 /   0
+
+wrote /Users/m2nwo079/Desktop/browser-face-aging/eval/results/duplicates/pixel_check.csv
+```
+
+관찰 (결정 아님):
+- NCC에서 same photo 44쌍 중 31쌍이 0.95 이상이고, same person은 67쌍 중 2쌍만 0.95 이상이다. 그러나 same photo 13쌍은 same person과 같은 범위(−0.057~0.897)에 있다. 두 분포는 크게 겹친다(AUC 0.840). SSIM도 비슷하다(AUC 0.843).
+- 판별이 필요한 0.7~0.8 구간의 same photo 3쌍은 NCC가 0.816, −0.057, 0.694다. 셋 모두 same person 분포 안에 있다. 이 표본에서는 이 지표가 바로 그 구간의 same photo를 잡지 못했다.
+- 같은 사진인데 NCC가 낮은 쌍은 두 정렬본의 기하(크롭, 위치)가 다를 가능성이 있다(확인 안 함). 이미지끼리 정합(6-3-1의 정합처럼)을 한 뒤 비교하면 나아질 수 있으나, 시험하지 않았다.
+- NCC 0.95 이상인 same person 2쌍(0.999, 0.992)과 same photo 중 가장 낮은 쌍(−0.057)의 파일 이름은 `eval/results/duplicates/pixel_check.csv`에 있다. 라벨을 다시 볼지는 기획 담당자가 정한다.
+
+결정 (2026-12-03, 기획 담당자):
+- 픽셀 수준 판별은 쓰지 않는다. 정합을 먼저 하는 변형도 시도하지 않는다.
+  - 같은 124쌍 라벨로 방법을 고치면 과적합 위험이 있다.
+  - 지표가 표시한 쌍만 검토하는 방식으로는 놓친 같은 사진을 드러낼 수 없다.
+- 0.8~0.9 구간은 전부 라벨되었으므로, 이 구간의 same photo는 구간 규칙 없이 기획 담당자의 라벨을 그대로 쓴다.
+- NCC 값이 의외였던 세 쌍(same person 0.999, 0.992 두 쌍과 same photo −0.057 한 쌍)은 라벨을 그대로 둔다. 지표와 어긋나는 라벨만 다시 보면 라벨이 지표 쪽으로 쏠린다.
+- 일반 규칙(2026-12-03 추가): 기획 담당자가 same photo로 라벨한 train-val, train-test 쌍은 구간과 관계없이 val·test 쪽 이미지를 제외한다. 따라서 0.7~0.8 표본에서 same photo로 라벨된 2쌍도 제외 목록에 넣는다.
+
+### 7-9. 0.7~0.8 구간에서 남은 검토 대상 (2026-12-03, 기획 담당자 기준으로 집계, 결정 전)
+
+기준 (기획 담당자):
+- train-val, train-test 쌍만 남긴다. val-test 쌍은 둘 다 평가 데이터이므로 누수가 아니다.
+- val·test 이미지가 이미 제외 목록에 오른 쌍은 뺀다. 제외 목록의 근거는 세 가지다: 픽셀 완전 일치, 코사인 0.9 이상, 0.8~0.9 구간에서 기획 담당자가 same photo로 라벨한 쌍(train 짝이 있는 경우).
+
+출력 그대로 (`.venv/bin/python eval/duplicate_followup.py --remaining-07-08`):
+
+```
+val/test images on the exclusion list so far (train partner judged same photo):
+  val: 130  pixel-identical 45, 0.8-0.9 labeled same photo 16, cosine >= 0.9 69
+  test: 128  pixel-identical 50, cosine >= 0.9 61, 0.8-0.9 labeled same photo 17
+
+0.7-0.8 cross-split pairs: 743; train-val or train-test: 689; after dropping pairs whose val/test image is already excluded: 603
+  remaining per split pair: train-val 329, train-test 274
+  of these, already labeled in the band sample: 26  different person 10, same person 14, same photo 2
+  still unlabeled: 577
+  distinct val/test images in the remaining pairs: 286
+```
+
+- 지금까지 제외 목록에 오를 val 이미지는 130장, test 이미지는 128장이다. 한 이미지에 근거가 여럿이면 처음 해당한 근거 하나만 센다.
+- 0.7~0.8 구간의 남은 쌍은 603개다(train-val 329, train-test 274). 이 중 26개는 구간 표본에서 이미 라벨되었다(same photo 2, same person 14, different person 10). 아직 라벨되지 않은 쌍은 577개이고, 관련된 val·test 이미지는 286장이다.
+- 0.7~0.8 표본에서 same photo로 라벨된 2쌍은 위 기준의 제외 근거에 들어 있지 않아 아직 제외 목록에 반영하지 않았다. 반영할지는 기획 담당자가 정한다.
+
+### 7-10. 주 평가 집합과 엄격 진단 부분집합 (2026-12-03, 기획 담당자 결정, 목록은 아직 만들지 않음)
+
+결정:
+- 0.7~0.8 구간의 남은 577쌍은 라벨하지 않는다.
+- 주 평가 집합: val·test에서 확인된 train 중복만 뺀다. 확인된 중복은 train 짝과의 쌍이 다음 중 하나인 경우다.
+  - 픽셀 완전 일치
+  - 코사인 0.9 이상
+  - 어느 구간이든 기획 담당자의 same photo 라벨
+- 엄격 진단 부분집합: 주 평가 집합에서 아래 이미지를 더 뺀다. same person 진단(7-4)도 여기에 합쳐 보고를 하나로 줄인다.
+  - 0.7~0.8 구간에서 라벨되지 않은 train 짝이 있는 이미지
+  - train 짝이 same person으로 라벨된 이미지(어느 구간이든)
+- 생성기 결과는 주 평가 집합과 엄격 부분집합 둘 다에서 보고한다. 둘의 차이로 남은 누수의 영향을 잰다.
+- 한계: 주 평가 집합에는 0.7~0.8 구간의 same photo 쌍이 남아 있을 수 있다. 앞선 추정은 743쌍 중 약 74쌍이다(표본 3/30, 95% 구간 약 16~197쌍, 7-6-1). 또 0.5~0.7 구간은 표본에서 same person이 20%였다. 이 구간의 같은 사람 짝은 엄격 부분집합에서도 다 빠지지 않는다.
+
+칸별 장수 (`.venv/bin/python eval/duplicate_followup.py --subset-counts`, 목록 파일은 쓰지 않음):
+
+```
+main = split minus confirmed duplicates of train (pixel-identical, cosine >= 0.9, same-photo labels)
+strict = main minus images with an unlabeled 0.7-0.8 train match or a same-person-labeled train match
+decade race       val split    val main  val strict    val lost  test split   test main test strict   test lost
+20s    White            199         186         175          11         199         190         176          14
+20s    Black            186         167         153          14         186         170         160          10
+20s    Asian            133         125         120           5         133         124         122           2
+20s    Indian           150         142         135           7         150         134         123          11
+20s    Others            67          60          56           4          67          61          53           8
+30s    White            175         163         150          13         175         168         161           7
+30s    Black            126         120          99          21         126         117         102          15
+30s    Asian             53          52          44           8          53          50          46           4
+30s    Indian            72          67          62           5          72          68          65           3
+30s    Others            28          26          24           2          28          25          24           1
+40s    White            112         111         102           9         112         107          98           9
+40s    Black             42          36          29           7          42          37          32           5
+40s    Asian             16          16          15           1          16          16          15           1
+40s    Indian            43          40          39           1          43          41          36           5
+40s    Others            12          12          10           2          12          11          10           1
+50s    White            137         129         114          15         137         128         114          14
+50s    Black             31          26          25           1          31          29          26           3
+50s    Asian             12          11          10           1          12          11           9           2
+50s    Indian            45          42          38           4          45          43          41           2
+50s    Others             6           5           4           1           6           5           5           0
+60s    White             85          77          64          13          85          77          63          14
+60s    Black             20          18          17           1          20          19          17           2
+60s    Asian             10           9           8           1          10          10          10           0
+60s    Indian            16          16          14           2          16          16          16           0
+60s    Others             1           1           1           0           1           1           1           0
+70s    White             48          42          38           4          48          43          42           1
+70s    Black              9           7           7           0           9           7           6           1
+70s    Asian              8           7           7           0           8           8           6           2
+70s    Indian             5           5           3           2           5           5           5           0
+70s    Others             0           0           0           0           0           0           0           0
+80s    White             37          35          31           4          37          36          32           4
+80s    Black              4           4           4           0           4           3           3           0
+80s    Asian              7           7           6           1           7           6           6           0
+80s    Indian             2           2           2           0           2           2           2           0
+80s    Others             0           0           0           0           0           0           0           0
+all                    1897        1766        1606         160        1897        1768        1627         141
+
+per race (val + test)
+  White    split  1586  main  1492  strict  1360  lost  132
+  Black    split   836  main   760  strict   680  lost   80
+  Asian    split   478  main   452  strict   424  lost   28  (main audience)
+  Indian   split   666  main   623  strict   581  lost   42
+  Others   split   228  main   207  strict   188  lost   19
+
+images removed only in strict: 301 (val 160, test 141)
+```
+
+- 주 평가 집합은 val 1,766장(분할 대비 131장 제외), test 1,768장(129장 제외)이다.
+- 엄격 부분집합은 주 평가 집합보다 val 160장, test 141장이 적다. 앞서 센 286장(7-9)보다 많은 것은, train 짝이 same person으로 라벨된 이미지가 더해졌기 때문이다.
+- 엄격 부분집합에서 최소 표본 수(10) 아래로 내려가는 칸: test 50대 Asian(주 11장 → 엄격 9장). 다른 칸은 주 평가 집합에서 이미 10장 미만이거나, 엄격에서도 10장 이상이다.
+- 인종별(val + test) 엄격에서 빠지는 수: White 132, Black 80, Asian 28, Indian 42, Others 19.
+
+### 7-11. 라벨 보존, 목록, train 중복 정리, 하네스 반영 (2026-12-03)
+
+라벨 보존 (`eval/labels/`, 추적 대상):
+- `band_review_labels.csv`(150쌍), `band_08_09_rest_labels.csv`(64쌍), `impostor_review_labels.csv`(88쌍).
+- 열은 pair_id, file_a, file_b, label뿐이다. 이미지와 유사도는 넣지 않았다.
+- 다시 만들 수 없는 사람의 판정이고, 제외 목록의 근거다.
+
+목록 (`.venv/bin/python eval/build_lists.py`, 결과는 `eval/lists/`, 추적 대상):
+- 입력: 고정 분할 CSV, 정렬본 픽셀 해시(스크립트 안에서 다시 계산), `eval/duplicate_check.py`가 저장한 ArcFace 임베딩, `eval/labels/`의 라벨.
+- `main_exclusions.csv`: 주 평가 집합에서 빼는 val·test 이미지. val 131장, test 129장.
+- `strict_exclusions.csv`: 엄격 부분집합에서 빼는 이미지 전부. 주 평가 제외분도 포함하며, `in_main_exclusions` 열로 구분한다. val 291장, test 270장.
+- 행마다 해당하는 근거를 모두 적는다(pixel-identical, cosine>=0.9, labeled same photo, labeled same person, unlabeled 0.7-0.8 match). 유사도가 가장 높은 train 짝도 함께 적는다.
+- 두 번 실행해 세 파일이 바이트 단위로 같음을 확인했다.
+- 결과 집합: val 주 평가 1,766장, 엄격 1,606장. test 주 평가 1,768장, 엄격 1,627장. 7-10의 집계와 같다.
+
+train 중복 정리:
+- train 안에서 픽셀 완전 일치 또는 코사인 0.9 이상으로 이어지는 묶음을 만든다. 묶음마다 파일 이름 정렬 순서의 첫 장만 남긴다.
+- 결과: 묶음 470개, 507장 제외, 14,642장 남김(15,149장 중). 목록은 `eval/lists/train_dedup_drop.csv`(남긴 파일과 묶음 크기 포함)다.
+- 적용 위치: 학습 데이터 로더뿐이다. `ml/data.py`의 `UTKFace`는 `exclude`를 주지 않으면 train에서만 이 목록을 뺀다. val·test는 그대로다.
+- 모든 이미지가 필요한 `eval/duplicate_check.py`는 `exclude=set()`을 명시한다.
+- 정렬 템플릿(6-3-8)은 다시 만들지 않는다. 템플릿 표본에 train 중복이 90장 포함된 사실은 7-4에 있다.
+
+하네스 (`eval/harness.py`):
+- 기본으로 주 평가 집합을 평가한다(`UTKFace(subset, exclude=main_exclusions)`).
+- 모든 표를 주 평가 집합과 엄격 부분집합에 대해 차례로 출력하고, 마지막에 인종별 핵심 지표(n, ρ 중앙값, 기울기 비율, 나이 MAE, 신원 유사도 중앙값, 미검출 프레임)를 나란히 보여 준다.
+- 최소 표본 수, low confidence 표시, Asian 별도 표시, 인종 사이 비교 금지는 그대로다.
+- 이미지별 CSV에 `in_strict_subset` 열을 추가했다.
+- smoke 체크포인트로 `--limit 1` 실행이 끝까지 도는 것만 확인했다.
