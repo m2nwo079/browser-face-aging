@@ -242,6 +242,7 @@ Low-confidence decades in every report: 70s, 80s
   - 인종별 MAE와 bias. Asian 행을 따로 표시한다(6-6-6).
 - 프레임별 값(목표 나이, 예측 나이)은 `eval/results/<모델>_<분할>_per_frame.csv`에 저장한다.
 - smoke 체크포인트로 `--limit 2` 실행이 끝까지 도는 것만 확인했다. 값은 해석하지 않는다.
+- 평가 모델 기대치 대비 열(선택, 보고만, 2026-12-03 추가): 목표 연령대 표에 `eval_bias`(그 연령대 실제 val 얼굴에서 평가 모델의 bias, 4-6-1 수용 측정 CSV에서 계산, 괄호 안은 얼굴 수)와 `bias − eval_bias`를 붙인다. 평가 모델이 고령 얼굴을 낮게 읽는 몫을 생성기 오차와 가르려는 것이다. 다만 실제 얼굴에서의 bias가 생성 얼굴에도 그대로 적용된다는 것은 가정이다(미확인). 계산한 `eval_bias`는 4-6-1 기록값과 같다(20대 +2.64 … 80대 −10.49). 이 열의 smoke 실행은 오류 없이 끝나는 것만 확인했고, 생성기 값은 보지 않았다.
 
 ### 4-7. 신원 평가 모델 ArcFace (InsightFace) 의존성 조사 (2026-12-03, 설치 전)
 
@@ -296,6 +297,74 @@ Low-confidence decades in every report: 70s, 80s
 |---|---|---|
 | A. `insightface` 패키지 + buffalo_l | opencv-python, scipy, scikit-image, requests | 공식 경로 그대로다. opencv-contrib-python과 충돌하므로 평가용 가상환경을 따로 만들어야 한다 |
 | B. buffalo_l의 인식 ONNX(`w600k_r50.onnx`)만 onnxruntime으로 실행 | 없음(onnxruntime 1.22.0 설치됨) | 5점 정렬과 정규화를 직접 구현한다. 공식 구현과의 일치를 MiVOLO처럼 확인해야 하며, 그 확인에는 공식 패키지 소스가 필요하다. 5점은 이미 쓰는 MediaPipe 랜드마크에서 얻을 수 있다 |
+
+#### 4-7-1. 결정과 설계 (2026-12-03, 기획 담당자 결정, 구현 전 기록)
+
+- impostor 기준선 제안(4-7)을 쓰인 그대로 승인한다.
+- 모델 팩: buffalo_l. 공개된 인종 열(MR-ALL, African, Caucasian, South Asian, East Asian)이 무엇을 재는지는 출처(model_zoo README)에 정의되어 있지 않다. 수치는 정의가 없는 공개값으로만 인용한다.
+- 5점: MediaPipe에서 구하지 않고 팩의 얼굴 검출기 ONNX(SCRFD)를 onnxruntime으로 돌려 얻는다. ArcFace는 이 검출기의 5점으로 112px 정렬을 하므로, 같은 검출기를 써야 공식 구현과 맞출 수 있다.
+- 일치 확인: 임시 가상환경은 프로젝트 밖에 둔다. 일치 확인 스크립트와 기록한 결과는 저장소의 `eval/` 아래에 둔다. 얼굴 이미지와 임베딩은 커밋하지 않고 요약 수치만 남긴다. insightface는 어떤 requirements 파일에도 넣지 않는다.
+
+모델 파일 (2026-12-03 다운로드):
+- 출처: `https://github.com/deepinsight/insightface/releases/download/model-zoo/buffalo_l.zip`. SHA-256 `80ffe37d8a5940d59a7384c201a2a38d4741f2f3c51eef46ebb28218a7b0ca2f`는 GitHub 릴리스 API의 다이제스트와 같다.
+- 압축 안의 파일: genderage.onnx, 2d106det.onnx, det_10g.onnx, 1k3d68.onnx, w600k_r50.onnx.
+- 사용하는 파일(`ml/models/buffalo_l/`, 커밋 제외):
+  - `det_10g.onnx` SHA-256 `5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91`
+  - `w600k_r50.onnx` SHA-256 `4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43`
+- 패키지 소스: `insightface-2.1-py3-none-any.whl`(SHA-256 `dcd58ee79d99d689572477315f3149353afd65a36dc575f597cbb217a7bde399`)을 설치하지 않고 내려받아 읽었다.
+
+입력 규격 (패키지 소스 `model_zoo/scrfd.py`, `model_zoo/arcface_onnx.py`, `utils/face_align.py`, `app/face_analysis.py`에서 확인):
+- 입력 이미지: BGR uint8(OpenCV 방식).
+- 검출(SCRFD, det_10g): 출력 9개이므로 stride 8, 16, 32, 앵커 2개, 5점 포함.
+  - 이미지 비율을 유지한 채 det_size에 맞게 `cv2.resize`(기본 bilinear)하고, 왼쪽 위에 붙여 나머지를 0으로 채운다.
+  - `cv2.dnn.blobFromImage`로 (x − 127.5) / 128, BGR → RGB.
+  - 점수 0.5 이상만 남기고, 거리 출력에 stride를 곱해 상자와 5점을 복원한다. 점수 순(stable)으로 정렬한 뒤 NMS 0.4를 한다.
+- det_size: 2.1은 지정하지 않으면 (128, 128)과 (640, 640) 두 해상도로 검출해 후보를 합친 뒤 NMS를 한다(이전 버전의 기본값은 640 하나). 우리도 이 기본값을 쓴다(`prepare(ctx_id=-1)`, det_size 지정 없음).
+  - 바로잡음(2026-12-03, 일치 확인 전): 처음에는 640 하나로 고정하려 했다. 그런데 우리 구현을 일치 확인 표본에 처음 돌려 보니 30장 중 한 장도 검출되지 않았다. 정렬된 128px 얼굴 크롭을 640으로 키우면 얼굴이 화면을 꽉 채워 검출 점수가 0.06 아래에 머물렀다(첫 이미지 기준). 원래 크기 128에서는 0.765였다. 그래서 2.1 기본값으로 바꿨다. 일치 기준(4-7-2)은 바꾸지 않았다. 공식 경로에서도 같은 설정을 쓴다.
+- 정렬: 5점을 템플릿 `arcface_dst`((38.2946, 51.6963), (73.5318, 51.5014), (56.0252, 71.7366), (41.5493, 92.3655), (70.7299, 92.2041))에 유사 변환(skimage `SimilarityTransform.estimate`, Umeyama)으로 맞춘다. `cv2.warpAffine`(bilinear, 바깥 0)으로 112×112를 자른다.
+- 인식(w600k_r50): 입력 112×112. 그래프 앞 8개 노드에 Sub·Mul이 없으므로 정규화는 (x − 127.5) / 127.5다. BGR → RGB로 넣고, 출력 512차원 임베딩을 정규화하지 않은 채 돌려준다. 유사도는 코사인이다.
+- 얼굴 선택: 여러 얼굴이 검출되면 NMS 순서(점수 높은 순)의 첫 얼굴을 쓴다(`max_num=0`이면 공식 경로도 이 순서를 유지한다).
+- 실행: CPU(`ctx_id=-1`, CPUExecutionProvider). 공식 기본 provider 선택은 macOS에서 CoreML을 고를 수 있으므로 쓰지 않는다.
+
+#### 4-7-2. 공식 구현과의 일치 확인 기준 (2026-12-03, Claude 제안, 첫 실행 전 고정)
+
+- 구현: `eval/arcface.py`(onnxruntime만 사용). 일치 확인: `eval/arcface_parity.py`. 결과 요약: `eval/arcface_parity_result.txt`(커밋 대상, 얼굴 이미지와 임베딩은 포함하지 않음).
+- 표본: val, 시드 20, 30장. `ml/data.py`의 128px 경로를 BGR uint8로 바꾼 것을 두 경로에 똑같이 넣는다. 생성기 출력은 읽지 않는다. 정렬 검증에 쓴 val 시드 0~5와 겹치지 않는 시드를 골랐다.
+- 공식 경로: 프로젝트 밖 임시 가상환경에 insightface 2.1을 설치하고, `FaceAnalysis(name=<buffalo_l 폴더>, allowed_modules=['detection', 'recognition'], providers=['CPUExecutionProvider'])`, `prepare(ctx_id=-1)`(det_size 기본값)로 돌린다. 첫 얼굴의 5점, 검출 점수, 임베딩을 저장한다.
+- 합격 기준(모두 만족):
+  - 모든 이미지에서 얼굴 검출 여부가 같다.
+  - 5점 좌표 최대 차이 ≤ 0.01px.
+  - 이미지별 임베딩 코사인(우리, 공식)의 최솟값 ≥ 0.9999.
+  - 30장의 쌍별 코사인 유사도(435쌍) 최대 차이 ≤ 0.001.
+- 근거: 같은 ONNX 파일과 같은 onnxruntime 버전을 쓰므로, 남는 차이는 유사 변환 추정(skimage 대 numpy)과 OpenCV 빌드 차이뿐이어야 한다. 기준은 그 수준의 수치 오차만 허용하도록 엄격하게 두었다.
+
+#### 4-7-3. 일치 확인 결과 (2026-12-03, 기준 그대로 판정)
+
+판정: **통과.** `eval/arcface.py`(onnxruntime만 사용)는 공식 insightface 2.1과 같은 결과를 낸다.
+
+- 실행: `.venv/bin/python eval/arcface_parity.py --ours`, `<임시 가상환경>/bin/python eval/arcface_parity.py --official --pack <buffalo_l 폴더>`, `.venv/bin/python eval/arcface_parity.py --compare`.
+- 임시 가상환경: 프로젝트 밖(Claude 작업용 임시 폴더)에 만들었다. insightface 2.1, onnxruntime 1.22.0, numpy 2.5.5, opencv-python 5.1.0.95, onnx 1.23.2, scikit-image 0.26.0, scipy 1.18.1이며, onnxruntime, numpy, OpenCV 버전은 프로젝트와 같게 맞췄다. insightface는 프로젝트의 어떤 requirements 파일에도 넣지 않았다.
+- 공식 경로는 buffalo_l 팩 전체를 임시 폴더에 풀어 폴더 경로로 읽었다(다운로드 없음). 우리 경로는 `ml/models/buffalo_l/`의 두 파일만 쓴다.
+- 공식 실행 중 scikit-image 0.26의 경고가 나왔다: `SimilarityTransform.estimate`가 0.26부터 deprecated이고 2.2에서 제거될 예정이다. 우리 구현은 skimage를 쓰지 않으므로 영향이 없다.
+
+`eval/arcface_parity_result.txt` 내용 그대로:
+
+```
+ArcFace parity: eval/arcface.py (onnxruntime only) vs official insightface FaceAnalysis
+sample: val, seed 20, 30 images, 128 px path of ml/data.py as BGR uint8; buffalo_l det_10g + w600k_r50, default det sizes 128 and 640, CPU
+ours: onnxruntime 1.22.0, opencv 5.1.0, numpy 2.5.5
+official: {'insightface': '2.1', 'onnxruntime': '1.22.0', 'opencv': '5.1.0', 'numpy': '2.5.5', 'scikit-image': '0.26.0'}
+faces found: ours 30, official 30, same outcome on every image: True
+keypoints: max abs diff 0.000015 px (<= 0.01)
+detection score: max abs diff 1.19e-07 (reported only)
+embedding: cosine(ours, official) min 0.99999970 (>= 0.9999), max abs element diff 2.18e-03 (reported only)
+pairwise cosine similarity over 435 pairs: max abs diff 1.10e-04 (<= 0.001)
+pairwise similarity range (ours, reported only): min -0.1625, median 0.0069, max 0.1922
+RESULT: PASS
+```
+
+- 쌍별 유사도 범위(최소 −0.1625, 중앙값 0.0069, 최대 0.1922)는 val 실제 얼굴 30장, 서로 다른 이미지 쌍의 값이다. 보고만 하며, impostor 기준선은 승인된 설계대로 칸별로 따로 잰다.
+- 생성기 출력은 읽지 않았다.
 
 
 - [ ] 서비스 나이 범위 (연령대 분포와 연령대별 평가 후 결정, 현재 자리표시 20~69)
