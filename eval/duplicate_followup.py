@@ -12,6 +12,10 @@ Modes:
               written to eval/results/duplicates/band_08_09_rest/ (not committed).
   --pixel     image-level same-photo measure (7-8) on the labeled 0.7-0.9 pairs: score
               distributions per label and their overlap. No threshold is chosen here.
+  --remaining-07-08  count the 0.7-0.8 train-val and train-test pairs still needing review
+              after removing pairs whose val or test image is already excluded (7-9).
+  --subset-counts  per decade x race image counts of the main evaluation set and the strict
+              diagnostic subset for val and test (7-10). No list is written.
   --impostor  recompute the impostor baseline (4-7-5) from the cached embeddings, excluding
               the review pairs labeled same photo or same person (7-6). Unsure pairs are
               kept and counted separately. First checks that the cached embeddings reproduce
@@ -30,7 +34,7 @@ import csv
 import json
 import random
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from itertools import combinations
 from pathlib import Path
 
@@ -231,6 +235,131 @@ def pixel():
     print(f"\nwrote {dc.OUT / 'pixel_check.csv'}")
 
 
+def label_col(rows):
+    return [k for k in rows[0] if k.startswith("label")][0]
+
+
+def remaining_07_08():
+    rows = load_rows()
+    exact = exact_pairs(rows)
+    pairs = cross_split_pairs(rows)
+    file_idx = {r["file"]: n for n, r in enumerate(rows)}
+    labeled = {}
+    for path in (dc.OUT / "band_review" / "band_review.csv", dc.OUT / "band_08_09_rest" / "band_08_09_rest.csv"):
+        with open(path) as f:
+            rs = list(csv.DictReader(f))
+        col = label_col(rs)
+        for r in rs:
+            labeled[frozenset((file_idx[r["file_a"]], file_idx[r["file_b"]]))] = r[col]
+
+    def train_side(i, j):
+        """The val or test image of a train-val or train-test pair, else None."""
+        si, sj = rows[i]["subset"], rows[j]["subset"]
+        if si == "train" and sj != "train":
+            return j
+        if sj == "train" and si != "train":
+            return i
+        return None
+
+    excluded = {}
+    for i, j in exact:
+        k = train_side(i, j)
+        if k is not None:
+            excluded.setdefault(k, "pixel-identical")
+    for i, j, c in pairs:
+        k = train_side(i, j)
+        if k is None:
+            continue
+        if c >= 0.9:
+            excluded.setdefault(k, "cosine >= 0.9")
+        elif c >= 0.8 and labeled.get(frozenset((i, j))) == "same photo":
+            excluded.setdefault(k, "0.8-0.9 labeled same photo")
+    print("val/test images on the exclusion list so far (train partner judged same photo):")
+    for s in ("val", "test"):
+        reasons = Counter(v for k, v in excluded.items() if rows[k]["subset"] == s)
+        print(f"  {s}: {sum(reasons.values())}  " + ", ".join(f"{r} {n}" for r, n in reasons.items()))
+
+    band = [(i, j, c) for i, j, c in pairs if 0.7 <= c < 0.8]
+    kept = [(i, j, c) for i, j, c in band if train_side(i, j) is not None]
+    rest = [(i, j, c) for i, j, c in kept if train_side(i, j) not in excluded]
+    already = [p for p in rest if frozenset(p[:2]) in labeled]
+    print(f"\n0.7-0.8 cross-split pairs: {len(band)}; train-val or train-test: {len(kept)}; "
+          f"after dropping pairs whose val/test image is already excluded: {len(rest)}")
+    by = Counter("train-" + rows[train_side(i, j)]["subset"] for i, j, _ in rest)
+    print("  remaining per split pair: " + ", ".join(f"{k} {by[k]}" for k in ("train-val", "train-test")))
+    print(f"  of these, already labeled in the band sample: {len(already)}  "
+          + ", ".join(f"{l} {n}" for l, n in Counter(labeled[frozenset(p[:2])] for p in already).items()))
+    print(f"  still unlabeled: {len(rest) - len(already)}")
+    print(f"  distinct val/test images in the remaining pairs: {len({train_side(i, j) for i, j, _ in rest})}")
+
+
+def subset_counts():
+    rows = load_rows()
+    exact = exact_pairs(rows)
+    pairs = cross_split_pairs(rows)
+    file_idx = {r["file"]: n for n, r in enumerate(rows)}
+    labeled = {}
+    for path in (dc.OUT / "band_review" / "band_review.csv", dc.OUT / "band_08_09_rest" / "band_08_09_rest.csv"):
+        with open(path) as f:
+            rs = list(csv.DictReader(f))
+        col = label_col(rs)
+        for r in rs:
+            labeled[frozenset((file_idx[r["file_a"]], file_idx[r["file_b"]]))] = r[col]
+
+    def eval_side(i, j):
+        si, sj = rows[i]["subset"], rows[j]["subset"]
+        if si == "train" and sj != "train":
+            return j
+        if sj == "train" and si != "train":
+            return i
+        return None
+
+    main_ex, strict_ex = set(), set()
+    for i, j in exact:
+        k = eval_side(i, j)
+        if k is not None:
+            main_ex.add(k)
+    for i, j, c in pairs:
+        k = eval_side(i, j)
+        if k is None:
+            continue
+        lab = labeled.get(frozenset((i, j)))
+        if c >= 0.9 or lab == "same photo":
+            main_ex.add(k)
+        if lab == "same person" or (0.7 <= c < 0.8 and lab is None):
+            strict_ex.add(k)
+    strict_ex |= main_ex
+    cell = lambda n: (int(rows[n]["age"]) // 10 * 10, dc.RACES[int(rows[n]["race"])])
+    print("main = split minus confirmed duplicates of train (pixel-identical, cosine >= 0.9, same-photo labels)")
+    print("strict = main minus images with an unlabeled 0.7-0.8 train match or a same-person-labeled train match")
+    print(f"{'decade':<7}{'race':<8}" + "".join(f"{s + ' ' + h:>12}" for s in ("val", "test") for h in ("split", "main", "strict", "lost")))
+    tot = Counter()
+    for decade in range(20, 90, 10):
+        for race in dc.RACES:
+            line = f"{decade}s{'':<4}{race:<8}"
+            for s in ("val", "test"):
+                idx = [n for n, r in enumerate(rows) if r["subset"] == s and cell(n) == (decade, race)]
+                n_main = sum(n not in main_ex for n in idx)
+                n_strict = sum(n not in strict_ex for n in idx)
+                line += f"{len(idx):>12}{n_main:>12}{n_strict:>12}{n_main - n_strict:>12}"
+                tot[(s, "split")] += len(idx)
+                tot[(s, "main")] += n_main
+                tot[(s, "strict")] += n_strict
+            print(line)
+    print(f"{'all':<15}" + "".join(f"{tot[(s, 'split')]:>12}{tot[(s, 'main')]:>12}{tot[(s, 'strict')]:>12}"
+                                  f"{tot[(s, 'main')] - tot[(s, 'strict')]:>12}" for s in ("val", "test")))
+    print("\nper race (val + test)")
+    for race in dc.RACES:
+        idx = [n for n, r in enumerate(rows) if r["subset"] in ("val", "test") and cell(n)[1] == race]
+        n_main = sum(n not in main_ex for n in idx)
+        n_strict = sum(n not in strict_ex for n in idx)
+        note = "  (main audience)" if race == "Asian" else ""
+        print(f"  {race:<8} split {len(idx):>5}  main {n_main:>5}  strict {n_strict:>5}  lost {n_main - n_strict:>4}{note}")
+    extra = strict_ex - main_ex
+    print(f"\nimages removed only in strict: {len(extra)} (val {sum(rows[n]['subset'] == 'val' for n in extra)}, "
+          f"test {sum(rows[n]['subset'] == 'test' for n in extra)})")
+
+
 def impostor():
     rows = load_rows()
     data = np.load(dc.OUT / "embeddings_det128.npz")
@@ -302,6 +431,8 @@ if __name__ == "__main__":
     g.add_argument("--impostor", action="store_true")
     g.add_argument("--band-rest", action="store_true")
     g.add_argument("--pixel", action="store_true")
+    g.add_argument("--remaining-07-08", action="store_true")
+    g.add_argument("--subset-counts", action="store_true")
     a = p.parse_args()
     if a.bands:
         bands()
@@ -311,5 +442,9 @@ if __name__ == "__main__":
         band_rest()
     elif a.pixel:
         pixel()
+    elif a.remaining_07_08:
+        remaining_07_08()
+    elif a.subset_counts:
+        subset_counts()
     else:
         impostor()
