@@ -1722,3 +1722,32 @@ images removed only in strict: 301 (val 160, test 141)
 - 엄격 부분집합은 주 평가 집합보다 val 160장, test 141장이 적다. 앞서 센 286장(7-9)보다 많은 것은, train 짝이 same person으로 라벨된 이미지가 더해졌기 때문이다.
 - 엄격 부분집합에서 최소 표본 수(10) 아래로 내려가는 칸: test 50대 Asian(주 11장 → 엄격 9장). 다른 칸은 주 평가 집합에서 이미 10장 미만이거나, 엄격에서도 10장 이상이다.
 - 인종별(val + test) 엄격에서 빠지는 수: White 132, Black 80, Asian 28, Indian 42, Others 19.
+
+### 7-11. 라벨 보존, 목록, train 중복 정리, 하네스 반영 (2026-12-03)
+
+라벨 보존 (`eval/labels/`, 추적 대상):
+- `band_review_labels.csv`(150쌍), `band_08_09_rest_labels.csv`(64쌍), `impostor_review_labels.csv`(88쌍).
+- 열은 pair_id, file_a, file_b, label뿐이다. 이미지와 유사도는 넣지 않았다.
+- 다시 만들 수 없는 사람의 판정이고, 제외 목록의 근거다.
+
+목록 (`.venv/bin/python eval/build_lists.py`, 결과는 `eval/lists/`, 추적 대상):
+- 입력: 고정 분할 CSV, 정렬본 픽셀 해시(스크립트 안에서 다시 계산), `eval/duplicate_check.py`가 저장한 ArcFace 임베딩, `eval/labels/`의 라벨.
+- `main_exclusions.csv`: 주 평가 집합에서 빼는 val·test 이미지. val 131장, test 129장.
+- `strict_exclusions.csv`: 엄격 부분집합에서 빼는 이미지 전부. 주 평가 제외분도 포함하며, `in_main_exclusions` 열로 구분한다. val 291장, test 270장.
+- 행마다 해당하는 근거를 모두 적는다(pixel-identical, cosine>=0.9, labeled same photo, labeled same person, unlabeled 0.7-0.8 match). 유사도가 가장 높은 train 짝도 함께 적는다.
+- 두 번 실행해 세 파일이 바이트 단위로 같음을 확인했다.
+- 결과 집합: val 주 평가 1,766장, 엄격 1,606장. test 주 평가 1,768장, 엄격 1,627장. 7-10의 집계와 같다.
+
+train 중복 정리:
+- train 안에서 픽셀 완전 일치 또는 코사인 0.9 이상으로 이어지는 묶음을 만든다. 묶음마다 파일 이름 정렬 순서의 첫 장만 남긴다.
+- 결과: 묶음 470개, 507장 제외, 14,642장 남김(15,149장 중). 목록은 `eval/lists/train_dedup_drop.csv`(남긴 파일과 묶음 크기 포함)다.
+- 적용 위치: 학습 데이터 로더뿐이다. `ml/data.py`의 `UTKFace`는 `exclude`를 주지 않으면 train에서만 이 목록을 뺀다. val·test는 그대로다.
+- 모든 이미지가 필요한 `eval/duplicate_check.py`는 `exclude=set()`을 명시한다.
+- 정렬 템플릿(6-3-8)은 다시 만들지 않는다. 템플릿 표본에 train 중복이 90장 포함된 사실은 7-4에 있다.
+
+하네스 (`eval/harness.py`):
+- 기본으로 주 평가 집합을 평가한다(`UTKFace(subset, exclude=main_exclusions)`).
+- 모든 표를 주 평가 집합과 엄격 부분집합에 대해 차례로 출력하고, 마지막에 인종별 핵심 지표(n, ρ 중앙값, 기울기 비율, 나이 MAE, 신원 유사도 중앙값, 미검출 프레임)를 나란히 보여 준다.
+- 최소 표본 수, low confidence 표시, Asian 별도 표시, 인종 사이 비교 금지는 그대로다.
+- 이미지별 CSV에 `in_strict_subset` 열을 추가했다.
+- smoke 체크포인트로 `--limit 1` 실행이 끝까지 도는 것만 확인했다.
