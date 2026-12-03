@@ -1530,3 +1530,91 @@ cached embeddings reproduce 4-7-5 cells.csv (pairs, median, p99, max): True
 0.8~0.9 남은 쌍 준비:
 - `.venv/bin/python eval/duplicate_followup.py --band-rest`로 만들었다. 0.8~0.9 분할 사이 쌍 94개 중 구간 표본(30쌍)에 없는 64쌍이다. 출력은 `eval/results/duplicates/band_08_09_rest/`(나란히 붙인 이미지와 빈 라벨 CSV, 커밋 제외)다.
 - 라벨링 페이지에 `--set band-rest` 세트를 추가했다. 라벨 정의, 숨기는 항목(유사도, 구간, 출처, 파일 이름), 고정 시드(0) 섞기, 키 조작은 7-5와 같다. 진행 상황은 `eval/results/labeling/progress_band_08_09_rest.json`에 따로 저장한다. 기존 세트(`--set review`, 기본값)의 238개 라벨은 그대로다.
+
+### 7-8. 0.8~0.9 구간 전체 구성과 픽셀 수준 same photo 판별 (2026-12-03, 결정 전)
+
+0.8~0.9 구간 전체 라벨 구성 (기획 담당자 라벨):
+
+| 묶음 | 쌍 | same photo | same person | different person | unsure |
+|---|---|---|---|---|---|
+| 처음 표본 | 30 | 16 (0.533) | 14 (0.467) | 0 | 0 |
+| 남은 쌍 | 64 | 25 (0.391) | 39 (0.609) | 0 | 0 |
+| 합계 | 94 | 41 (0.436) | 53 (0.564) | 0 | 0 |
+
+- 남은 64쌍 중 픽셀 완전 일치는 0쌍이다.
+
+제안한 지표 (`.venv/bin/python eval/duplicate_followup.py --pixel`):
+- NCC: 정렬본을 회색조로 바꿔 64px로 줄이고(면적 평균), 가우시안 흐림(σ 1, 5×5)을 건 뒤 가운데 48×48(전체의 75%)에서 정규화 상호상관을 구한다. 한쪽을 좌우 반전한 값과 비교해 큰 값을 쓴다.
+- 근거:
+  - 정규화 상호상관은 밝기와 대비(색 차이)에 영향을 받지 않는다.
+  - 64px로 줄이고 흐리면 JPEG 압축 잡음과 1~2px 어긋남이 흡수된다.
+  - 가운데만 쓰면 크롭 차이로 바뀌는 가장자리 배경이 빠진다.
+  - 반전과 비교해 큰 값을 쓰면 좌우 반전된 같은 사진을 잡는다.
+  - 같은 사진은 표정과 머리카락까지 같아 1에 가까워야 한다. 다른 촬영본은 표정, 조명, 자세가 달라 낮아질 것이라는 가정이다.
+- 비교용으로 기존 128px 회색조 SSIM(반전 포함 최댓값)도 함께 쟀다.
+- 대상: 라벨된 0.7~0.9 쌍 124개(0.8~0.9 94쌍, 0.7~0.8 30쌍). 임계값은 정하지 않았다.
+
+출력 그대로:
+
+```
+labeled pairs at cosine 0.7-0.9: 124  same photo 44, same person 67, different person 13, unsure 0
+
+NCC (proposed): 64 px gray, light blur, central 48x48, max with mirror
+  label                n     min      p5  median     p95     max
+  same photo          44  -0.057   0.631   0.995   0.999   0.999
+  same person         67   0.172   0.397   0.795   0.934   0.999
+  different person    13   0.143   0.193   0.628   0.829   0.857
+  AUC same photo vs same person: 0.840
+  same-photo pairs at or below the highest same-person score (0.999): 42 of 44
+  same-person pairs at or above the lowest same-photo score (-0.057): 67 of 67
+  histogram (lower bin edge: same photo / same person / different person)
+    0.10    0 /   0 /   1
+    0.15    0 /   1 /   0
+    0.20    0 /   1 /   1
+    0.30    0 /   1 /   1
+    0.35    0 /   1 /   0
+    0.45    0 /   1 /   0
+    0.50    0 /   5 /   1
+    0.55    1 /   2 /   2
+    0.60    1 /   4 /   1
+    0.65    2 /   6 /   0
+    0.70    0 /   3 /   2
+    0.75    1 /   9 /   1
+    0.80    3 /   8 /   2
+    0.85    2 /  12 /   1
+    0.90    2 /  11 /   0
+    0.95   31 /   2 /   0
+    below 0: 1
+
+SSIM 128 px gray (comparison), max with mirror
+  label                n     min      p5  median     p95     max
+  same photo          44   0.310   0.436   0.884   0.940   0.943
+  same person         67   0.305   0.338   0.517   0.696   0.944
+  different person    13   0.219   0.290   0.412   0.563   0.564
+  AUC same photo vs same person: 0.843
+  same-photo pairs at or below the highest same-person score (0.944): 44 of 44
+  same-person pairs at or above the lowest same-photo score (0.310): 66 of 67
+  histogram (lower bin edge: same photo / same person / different person)
+    0.20    0 /   0 /   1
+    0.30    2 /   6 /   1
+    0.35    0 /   5 /   3
+    0.40    2 /   6 /   3
+    0.45    1 /  11 /   3
+    0.50    3 /  18 /   0
+    0.55    2 /  13 /   2
+    0.60    2 /   2 /   0
+    0.65    2 /   3 /   0
+    0.70    3 /   0 /   0
+    0.75    2 /   0 /   0
+    0.80    2 /   0 /   0
+    0.85    6 /   1 /   0
+    0.90   17 /   2 /   0
+
+wrote /Users/m2nwo079/Desktop/browser-face-aging/eval/results/duplicates/pixel_check.csv
+```
+
+관찰 (결정 아님):
+- NCC에서 same photo 44쌍 중 31쌍이 0.95 이상이고, same person은 67쌍 중 2쌍만 0.95 이상이다. 그러나 same photo 13쌍은 same person과 같은 범위(−0.057~0.897)에 있다. 두 분포는 크게 겹친다(AUC 0.840). SSIM도 비슷하다(AUC 0.843).
+- 판별이 필요한 0.7~0.8 구간의 same photo 3쌍은 NCC가 0.816, −0.057, 0.694다. 셋 모두 same person 분포 안에 있다. 이 표본에서는 이 지표가 바로 그 구간의 same photo를 잡지 못했다.
+- 같은 사진인데 NCC가 낮은 쌍은 두 정렬본의 기하(크롭, 위치)가 다를 가능성이 있다(확인 안 함). 이미지끼리 정합(6-3-1의 정합처럼)을 한 뒤 비교하면 나아질 수 있으나, 시험하지 않았다.
+- NCC 0.95 이상인 same person 2쌍(0.999, 0.992)과 same photo 중 가장 낮은 쌍(−0.057)의 파일 이름은 `eval/results/duplicates/pixel_check.csv`에 있다. 라벨을 다시 볼지는 기획 담당자가 정한다.
