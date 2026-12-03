@@ -24,6 +24,13 @@
     136.31,
     60.53
   ],
+  "fit_name": "S3",
+  "fit_note": "Default pipeline (docs/model-plan.md 6-3-7, 6-3-8): weighted least squares similarity fit of template -> image over the fit_regions points, inverted for the warp. Each point in a region gets weight dlib_points / number of indices. The eye template above is kept for the S0 baseline and for IOD normalization only.",
+  "fit_regions": [
+    {"name": "eyes", "dlib_points": 12, "indices": [7, 33, 133, 144, 145, 153, 154, 155, 157, 158, 159, 160, 161, 163, 173, 246, 249, 263, 362, 373, 374, 380, 381, 382, 384, 385, 386, 387, 388, 390, 398, 466]},
+    {"name": "nose", "dlib_points": 9, "indices": [1, 2, 4, 5, 6, 19, 45, 48, 64, 94, 97, 98, 115, 168, 195, 197, 220, 275, 278, 294, 326, 327, 344, 440]},
+    {"name": "upper_lip", "dlib_points": 12, "indices": [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308]}
+  ],
   "multipoint_template_file": "eval/parity/align_template.json",
   "multipoint_template_sha256": "475c45020c496546bd26bb4ced7abb063a0bd4526d13dc26b59e41a5dacc47be",
   "template_source":"mean MediaPipe eye centers on 991 aligned UTKFace chips (eval/landmark_stats.py, seed 0, n 1000)",

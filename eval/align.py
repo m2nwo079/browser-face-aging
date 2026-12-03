@@ -1,7 +1,9 @@
 """Python side of the face alignment pipeline (option A, docs/model-plan.md 6-4).
 
-MediaPipe Face Landmarker -> eye centers (mean of the two eye corners) -> similarity
-transform that maps them to the measured template -> 200 px crop with a bilinear warp.
+MediaPipe Face Landmarker (delegate from the config) -> weighted least squares similarity
+fit of the multi-point template to the fit_regions landmarks (S3, docs/model-plan.md 6-3-7,
+6-3-8) -> 200 px crop with a bilinear warp. The two-eye fit (S0) stays available for
+comparison.
 
 The warp is written out by hand (not cv2.warpAffine) so that eval/parity/parity.js can
 do exactly the same arithmetic in the browser. All settings come from
@@ -18,6 +20,12 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = json.loads((ROOT / "eval/parity/align_config.json").read_text())
 
+_template_bytes = (ROOT / CONFIG["multipoint_template_file"]).read_bytes()
+assert hashlib.sha256(_template_bytes).hexdigest() == CONFIG["multipoint_template_sha256"], "template hash mismatch"
+TEMPLATE = np.array(json.loads(_template_bytes)["points"], dtype=np.float64)
+FIT_IDX = [i for r in CONFIG["fit_regions"] for i in r["indices"]]
+FIT_WEIGHTS = [r["dlib_points"] / len(r["indices"]) for r in CONFIG["fit_regions"] for _ in r["indices"]]
+
 
 def check_model_hash(path=ROOT / CONFIG["model_file"]):
     digest = hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -31,7 +39,10 @@ def make_landmarker():
     assert mp.__version__ == CONFIG["python_mediapipe"], mp.__version__
     check_model_hash()
     options = vision.FaceLandmarkerOptions(
-        base_options=BaseOptions(model_asset_path=str(ROOT / CONFIG["model_file"])),
+        base_options=BaseOptions(
+            model_asset_path=str(ROOT / CONFIG["model_file"]),
+            delegate=BaseOptions.Delegate[CONFIG["delegate"]],
+        ),
         num_faces=CONFIG["num_faces"],
     )
     return vision.FaceLandmarker.create_from_options(options)
@@ -117,7 +128,7 @@ def align(landmarker, rgb):
     points = detect(landmarker, rgb)
     if points is None:
         return None, None
-    return warp(rgb, *similarity_from_eyes(*eye_centers(points))), points
+    return warp(rgb, *similarity_from_points(points, TEMPLATE, FIT_IDX, FIT_WEIGHTS)), points
 
 
 if __name__ == "__main__":
