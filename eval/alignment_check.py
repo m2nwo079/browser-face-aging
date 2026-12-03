@@ -97,21 +97,8 @@ def judge(rows, label):
     return geo_ok, ssim_ok, age_ok
 
 
-def main(train_seed12=False):
-    if train_seed12:
-        # Same sample as align_dev.py --confirm (6-3-8): train seed 12, disjoint from seeds 10 and 11.
-        import align_dev
-
-        train = align_dev.train_rows()
-        seed10 = {r["file"] for r in dr.sample(train, 100, 10)}
-        seed11 = {r["file"] for r in dr.sample(train, 20, 11, exclude=seed10)}
-        picks = dr.sample(train, 20, 12, exclude=seed10 | seed11)
-        sample_label, out_name = "train seed 12 (script validation, 6-3-8 sample)", "alignment_check_train_seed12.csv"
-    else:
-        rows_val = dr.val_rows()
-        seed0 = {r["file"] for r in dr.sample(rows_val, 20, 0)}
-        picks = dr.sample(rows_val, 20, 1, exclude=seed0)
-        sample_label, out_name = "val seed 1, seed 0 files excluded", "alignment_check_6-3_seed1.csv"
+def measure(picks):
+    """6-3 measurement of the current pipeline on picks. Returns (rows, excluded)."""
     lm = align.make_landmarker()
     rep = dr.Reproducer()
     age_model = MivoloAge(device="mps" if torch.backends.mps.is_available() else "cpu")
@@ -150,6 +137,26 @@ def main(train_seed12=False):
             "s_ref": dr.ssim128(dlib_chip, official) if dlib_chip is not None else None,
             "age_ours": ages[0], "age_official": ages[1], "dlib_within": within,
         })
+
+    return rows, excluded
+
+
+def main(train_seed12=False):
+    if train_seed12:
+        # Same sample as align_dev.py --confirm (6-3-8): train seed 12, disjoint from seeds 10 and 11.
+        import align_dev
+
+        train = align_dev.train_rows()
+        seed10 = {r["file"] for r in dr.sample(train, 100, 10)}
+        seed11 = {r["file"] for r in dr.sample(train, 20, 11, exclude=seed10)}
+        picks = dr.sample(train, 20, 12, exclude=seed10 | seed11)
+        sample_label, out_name = "train seed 12 (script validation, 6-3-8 sample)", "alignment_check_train_seed12.csv"
+    else:
+        rows_val = dr.val_rows()
+        seed0 = {r["file"] for r in dr.sample(rows_val, 20, 0)}
+        picks = dr.sample(rows_val, 20, 1, exclude=seed0)
+        sample_label, out_name = "val seed 1, seed 0 files excluded", "alignment_check_6-3_seed1.csv"
+    rows, excluded = measure(picks)
 
     print(f"6-3 alignment check: our pipeline ({align.CONFIG['fit_name']}, MediaPipe CPU, represents the browser CPU path) vs official chips")
     print(f"sample: {sample_label}, up to 20 per decade x race: {len(picks)} drawn, {len(rows)} judged")
