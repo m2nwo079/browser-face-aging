@@ -157,6 +157,8 @@ def main():
     parser.add_argument("--out", default=str(ML / "outputs/onnx/cgan.onnx"))
     parser.add_argument("--arch", choices=["cgan", "hrfae"], default="cgan")
     parser.add_argument("--random", action="store_true", help="random weights (seed 0) instead of --ckpt")
+    parser.add_argument("--fp32-only", action="store_true",
+                        help="skip the FP16 model (models whose browser output check ships FP32, docs 10-12)")
     args = parser.parse_args()
 
     torch.manual_seed(0)
@@ -182,6 +184,17 @@ def main():
     fold_constant_nodes(out)
     problems = check(out)
 
+    d32 = max_diff(G, out)
+    if args.fp32_only:
+        print(f"max abs diff vs PyTorch: fp32 {d32:.2e} (tol {FP32_TOL}), fp16 not exported")
+        if d32 > FP32_TOL:
+            problems.append(f"fp32 diff {d32:.2e} > {FP32_TOL}")
+        if problems:
+            print("EXPORT FAILED:\n  " + "\n  ".join(problems))
+            sys.exit(1)
+        print(f"ok: {out} ({out.stat().st_size} B)")
+        return
+
     fp16 = out.with_name(out.stem + "_fp16.onnx")
     # Inputs and outputs stay float32 to keep the model contract.
     # The converter appends input Casts at the end of the node list; re-sort so the checker passes.
@@ -190,7 +203,7 @@ def main():
     onnx.save(half.model, str(fp16))
     problems += [f"fp16: {p}" for p in check(fp16)]
 
-    d32, d16 = max_diff(G, out), max_diff(G, fp16)
+    d16 = max_diff(G, fp16)
     print(f"max abs diff vs PyTorch: fp32 {d32:.2e} (tol {FP32_TOL}), fp16 {d16:.2e} (tol {FP16_TOL})")
     if d32 > FP32_TOL:
         problems.append(f"fp32 diff {d32:.2e} > {FP32_TOL}")
