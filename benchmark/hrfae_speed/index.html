@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HRFAE Speed Check</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 16px; background: #fff; color: #111; }
+  pre { background: #f4f4f4; padding: 12px; overflow-x: auto; white-space: pre-wrap; }
+  button { font: inherit; padding: 6px 12px; margin-right: 8px; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #111; color: #eee; }
+    pre { background: #222; }
+  }
+</style>
+</head>
+<body>
+<h1>HRFAE-style generator: browser speed and output check (local tool)</h1>
+<p>Random weights and a synthetic input only, no photos. docs/model-plan.md 10-9.
+Serve the repository root on localhost, run <code>benchmark/hrfae_speed/prepare.py</code> first,
+then press Run. Keep this tab in front while it runs.</p>
+<button id="run">Run</button><button id="save" disabled>Download results JSON</button>
+<pre id="log"></pre>
+<script type="module" src="speed.js"></script>
+</body>
+</html>
