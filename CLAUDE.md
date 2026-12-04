@@ -17,7 +17,7 @@
 
 - **학습 (Python, PyTorch):** 작은 실험은 macOS에서 MPS로 네이티브 실행하고, 크고 오래 걸리는 학습과 GPU 학습은 Kaggle에서 실행한다. macOS의 Docker 안에서는 학습하지 않는다. 그 안의 컨테이너는 Mac GPU를 쓸 수 없다.
 - **평가 하네스 (Python):** 재현성을 위해 Docker에서 실행할 수 있다. CPU로도 충분히 돌아간다.
-- **내보내기:** PyTorch → ONNX (opset 17) → WebGPU용 FP16.
+- **내보내기:** PyTorch → ONNX (opset 17) → 모델별 브라우저 출력 확인으로 정한 배포 정밀도(FP32 또는 FP16).
 - **브라우저 런타임:** ONNX Runtime Web, `1.22.0`으로 고정. WebGPU 우선, WebAssembly 폴백.
 - **호스팅:** 정적 파일만 둔다. 추론 서버는 없다.
 
@@ -53,7 +53,7 @@
 - 동적 INT8 양자화를 쓰지 않는다. `ConvInteger`와 `DynamicQuantizeLinear`가 생기는데, ONNX Runtime Web 1.22.0은 WebGPU에서 이를 지원하지 않으며, 작은 모델에서는 WebAssembly에서도 FP32보다 느렸다.
 - 나이 채널을 `ConstantOfShape`가 생기는 방식으로 만들지 않는다. 대신 기존 텐서에 곱셈과 덧셈을 적용한다.
 - 내보낼 때마다 그래프의 모든 연산자가 고정 버전의 `onnxruntime-web/docs/webgpu-operators.md`에 있는지 확인한다. 빠진 연산자가 있으면 내보내기 실패로 처리한다.
-- WebGPU 기기에는 FP16을 배포한다. WebAssembly만 되는 기기에는 작은 모델을 배포한다.
+- 모델마다 배포 정밀도는 그 모델의 브라우저 출력 확인(고정 기준과 비교)으로 정한다. 현재 HRFAE 방식 모델은 WebGPU FP16이 기준을 넘어, WebGPU와 WebAssembly 모두 FP32로 배포한다(`docs/model-plan.md` 10-10, 10-12). WebAssembly만 되는 기기에는 작은 모델을 배포한다.
 
 ## 브라우저 런타임 규칙
 
