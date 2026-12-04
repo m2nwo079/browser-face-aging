@@ -2017,3 +2017,83 @@ Kaggle 한도 (제3자 자료 기준, Kaggle 공식 문서에서 확인하지 �
   - 그래서 기준을 넘은 연령대가 있으면, HRFAE 방식 모델의 평가에 그 연령대를 목표로 한 출력을 사람이 눈으로 확인하는 절차를 반드시 넣는다.
   - 결과를 본 뒤 하이퍼파라미터를 바꿔 다시 학습하지 않는다. 다시 학습하려면 새 제안으로 기록한다.
 - 6.0년과 5.0년은 결과를 보기 전에 정했고 승인되었다(2026-12-04).
+
+### 9-6. 학습과 수용 판정 결과 (2026-12-04, val 주 평가 집합만, test 미사용)
+
+- 실행: `caffeinate -i nice .venv/bin/python ml/age_regressor.py --commit 4465322d0c1f1dc3b2ad11eae2120c2edaed8b0d`, 로컬 MPS. 시작 전 작업 트리에 커밋되지 않은 변경이 없고 학습 스크립트가 이 커밋과 같음을 확인했다. `ml/age_regressor.py` SHA-256 `bc55449d…c1e2`.
+- 학습: 14에폭에서 조기 종료(9에폭 뒤 5에폭 동안 나아지지 않음). 가장 좋은 체크포인트는 9에폭, 저장 시 val 주 평가 집합 MAE 5.245년. 에폭당 119~147초로, 9-4의 축소판 추정(약 82초)보다 느렸다. 전체 약 30분.
+- 체크포인트: `ml/outputs/age_regressor/best.pt` (SHA-256 `41ae21e8…c388`, 커밋하지 않음). 로그 `train.log`, 이미지별 예측 `val_main_predictions.csv`.
+- 수용 판정 출력 그대로:
+
+```
+age regressor acceptance (docs/model-plan.md 9-5), val main set, predicted - label, years
+NOTE: agreement with UTKFace labels (DEX estimates checked by humans), not true age accuracy
+NOTE: training loss only, never used for evaluation
+
+overall  n 1766  MAE/bias/SD   5.24   -0.28   7.13  MAE <= 6.0: PASS
+
+decade      n    MAE    bias     SD  |bias| <= 5.0 (judged when n >= 30)
+20s      680   3.69   +3.03   4.84  PASS
+30s      428   5.09   -0.22   6.16  PASS
+40s      215   6.69   -1.75   7.96  PASS
+50s      213   5.82   -2.52   7.04  PASS
+60s      121   6.31   -4.10   7.20  PASS
+70s       61   9.19   -8.05   7.70  FAIL
+80s       48  11.87  -11.63   8.22  FAIL
+
+race        n    MAE    bias     SD  (reported only, no criterion)
+White      743   6.01   -0.26   7.89
+Black      378   5.05   -0.68   7.17
+Asian      227   3.84   -0.43   5.27  (main audience, always reported separately)
+Indian     314   4.81   -0.24   6.59
+Others     104   4.83   +1.24   6.23
+
+decade race        n    MAE    bias     SD  (summarized when n >= 10)
+20s    White      186   5.11   +4.65   6.29
+20s    Black      167   3.38   +2.76   4.53
+20s    Asian      125   2.34   +1.03   3.07
+20s    Indian     142   3.36   +2.78   3.92
+20s    Others      60   3.75   +3.50   3.76
+30s    White      163   5.50   +0.94   6.74
+30s    Black      120   4.68   -1.65   5.17
+30s    Asian       52   4.61   -0.39   5.46
+30s    Indian      67   4.89   -0.65   5.91
+30s    Others      26   5.96   +0.49   7.30
+40s    White      111   6.66   -0.47   7.97
+40s    Black       36   6.56   -2.38   8.09
+40s    Asian       16   7.56   -2.80   8.66
+40s    Indian      40   6.26   -3.07   7.16
+40s    Others      12   7.68   -5.91   7.77
+50s    White      129   5.32   -1.71   6.63
+50s    Black       26   6.39   -2.64   7.31
+50s    Asian       11   7.73   -5.51   8.15
+50s    Indian      42   6.63   -4.04   7.86
+50s    Others       5 n < 10, not summarized
+60s    White       77   5.82   -3.22   6.80
+60s    Black       18  10.09   -9.23   8.25
+60s    Asian        9 n < 10, not summarized
+60s    Indian      16   6.06   -3.93   7.09
+60s    Others       1 n < 10, not summarized
+70s    White       42   8.93   -7.87   7.09
+70s    Black        7 n < 10, not summarized
+70s    Asian        7 n < 10, not summarized
+70s    Indian       5 n < 10, not summarized
+70s    Others       0 n < 10, not summarized
+80s    White       35  10.65  -10.33   6.97
+80s    Black        4 n < 10, not summarized
+80s    Asian        7 n < 10, not summarized
+80s    Indian       2 n < 10, not summarized
+80s    Others       0 n < 10, not summarized
+
+RESULT: overall MAE PASS; decades over the bias limit: 70s, 80s
+Regressor adopted as the training-loss age model.
+Bias-failing decades are recorded; the HRFAE-style evaluation must include a human
+visual check of outputs targeting them (9-5 decision 2026-12-04).
+```
+
+- 판정: 전체 MAE 5.24년으로 6.0년 기준을 통과했다. 연령대 편향은 70대(-8.05년)와 80대(-11.63년)가 기준을 넘었다.
+- 9-5 처리 규칙에 따라 다시 학습하지 않고 **학습 손실용 나이 모델로 채택**한다. 기준을 넘은 연령대: **70대, 80대**.
+  - 이 두 연령대는 MiVOLO도 같은 방향으로 기준을 넘었다(4-6-1, 70대 -6.71년, 80대 -10.49년). 9-5에 적은 "두 편향이 서로를 가릴 수 있다"는 위험이 이 연령대에 해당한다.
+  - 따라서 HRFAE 방식 모델의 평가에는 70대와 80대를 목표로 한 출력을 사람이 눈으로 확인하는 절차를 넣는다.
+- 이 수치는 "UTKFace 레이블과의 일치도"이며 참 나이 정확도가 아니다. 조기 종료와 판정에 같은 집합을 썼으므로 약간 낙관적일 수 있다(9-3).
+- 이 모델은 학습 손실 전용이며 평가에는 쓰지 않는다(9-1).
