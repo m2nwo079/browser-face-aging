@@ -1,10 +1,12 @@
-"""Export the cGAN generator to ONNX (opset 17) and check every op against the
+"""Export a generator (cGAN or HRFAE-style) to ONNX (opset 17) and check every op against the
 WebGPU operator table of the pinned onnxruntime-web 1.22.0.
 
 The export fails (exit code 1) if any op is missing from that table, if the
 graph contains ConstantOfShape, or if input/output names break the contract.
 
 Usage: .venv/bin/python ml/export_onnx.py [--ckpt ml/outputs/cgan/smoke.pt] [--out ml/outputs/onnx/cgan.onnx]
+       .venv/bin/python ml/export_onnx.py --arch hrfae --random --out ml/outputs/hrfae_speed/hrfae_random.onnx
+         (random weights, seed 0, for the browser speed check in docs/model-plan.md 10-1)
 """
 
 import argparse
@@ -20,7 +22,8 @@ from onnxruntime.transformers.float16 import convert_float_to_float16
 from onnxruntime.transformers.onnx_model import OnnxModel
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cgan import Generator  # noqa: E402
+import cgan  # noqa: E402
+import hrfae  # noqa: E402
 
 ML = Path(__file__).resolve().parent
 # Copied from https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/docs/webgpu-operators.md
@@ -66,6 +69,40 @@ def constants_to_initializers(model_path):
         graph.initializer.append(tensor)
         graph.node.remove(node)
     onnx.save(model, str(model_path))
+
+
+def fold_constant_nodes(model_path):
+    """Replace every node whose inputs are all initializers by its computed outputs.
+
+    ReflectionPad2d exports its pads through a constant subgraph (ConstantOfShape, Slice,
+    Transpose, Cast), and identical initializers come out as Identity nodes. Both are
+    constant, so they are evaluated once here and stored as initializers.
+    """
+    from onnx import numpy_helper
+    from onnx.reference import ReferenceEvaluator
+
+    model = onnx.load(str(model_path))
+    graph = model.graph
+    known = {t.name: numpy_helper.to_array(t) for t in graph.initializer}
+    folded = 0
+    for node in list(graph.node):
+        if not node.input or not all(i in known for i in node.input if i):
+            continue
+        inputs = [onnx.helper.make_tensor_value_info(i, onnx.TensorProto.UNDEFINED, None) for i in node.input if i]
+        outputs = [onnx.helper.make_tensor_value_info(o, onnx.TensorProto.UNDEFINED, None) for o in node.output]
+        tiny = onnx.helper.make_model(
+            onnx.helper.make_graph([node], "fold", inputs, outputs), opset_imports=model.opset_import)
+        values = ReferenceEvaluator(tiny).run(None, {i: known[i] for i in node.input if i})
+        for name, value in zip(node.output, values):
+            known[name] = value
+            graph.initializer.append(numpy_helper.from_array(value, name))
+        graph.node.remove(node)
+        folded += 1
+    used = {i for n in graph.node for i in n.input} | {o.name for o in graph.output}
+    for t in [t for t in graph.initializer if t.name not in used]:
+        graph.initializer.remove(t)
+    onnx.save(model, str(model_path))
+    print(f"folded {folded} constant nodes")
 
 
 def cpu_only_ops(table_path):
@@ -118,11 +155,17 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ckpt", default=str(ML / "outputs/cgan/smoke.pt"))
     parser.add_argument("--out", default=str(ML / "outputs/onnx/cgan.onnx"))
+    parser.add_argument("--arch", choices=["cgan", "hrfae"], default="cgan")
+    parser.add_argument("--random", action="store_true", help="random weights (seed 0) instead of --ckpt")
     args = parser.parse_args()
 
-    G = Generator()
-    G.load_state_dict(torch.load(args.ckpt, map_location="cpu")["G"])
+    torch.manual_seed(0)
+    G = cgan.Generator() if args.arch == "cgan" else hrfae.Generator()
+    if not args.random:
+        G.load_state_dict(torch.load(args.ckpt, map_location="cpu")["G"])
     G.eval()
+    if args.arch == "hrfae":
+        hrfae.strip_spectral_norm(G)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     torch.onnx.export(
@@ -136,6 +179,7 @@ def main():
     )
 
     constants_to_initializers(out)
+    fold_constant_nodes(out)
     problems = check(out)
 
     fp16 = out.with_name(out.stem + "_fp16.onnx")
