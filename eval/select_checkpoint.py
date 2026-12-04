@@ -1,4 +1,4 @@
-"""Checkpoint selection for the plain cGAN baseline, exactly as fixed in docs/model-plan.md 8-4.
+"""Checkpoint selection, exactly as fixed in docs/model-plan.md 8-4 (plain cGAN) and 10-6 (HRFAE-style).
 
 Val main set only (the harness default); test is never used here.
 
@@ -13,12 +13,16 @@ For every candidate (every 4,000 steps and the final checkpoint):
         impostor p99 (7-6-2, new baseline, pooled per race)
      G4 median slope ratio >= 0.5, overall and for each race with n >= 10
 Selection: among passing candidates the highest overall median rho; within 0.01 of the best,
-the higher overall median identity similarity. Baseline-only exception (8-4): if none passes,
-the same ranking over all evaluated candidates, labeled "gate-failing baseline".
+the higher overall median identity similarity. Baseline-only exception (8-4, --model cgan only):
+if none passes, the same ranking over all evaluated candidates, labeled "gate-failing baseline".
+For --model hrfae there is no exception: if none passes, nothing is selected (report and stop, 10-6).
+The HRFAE-style model is exported as FP32 only (10-12).
 The selected checkpoint is then evaluated on the full val main set and strict subset.
 
-Usage: .venv/bin/python eval/select_checkpoint.py
+Usage: .venv/bin/python eval/select_checkpoint.py [--model cgan|hrfae]
 """
+
+import argparse
 
 import csv
 import subprocess
@@ -28,12 +32,15 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-CKPT_DIR = ROOT / "ml/outputs/cgan_kaggle/cgan"
 ONNX_DIR = ROOT / "ml/outputs/onnx"
 RESULTS = ROOT / "eval/results"
-OUT = RESULTS / "cgan_selection"
 PY = sys.executable
-CANDIDATES = [4000, 8000, 12000, 16000, 20000, 24000, 28000, 30000]
+CANDIDATE_EVERY = 4000
+# Per model: checkpoint folder, ONNX name prefix, extra export arguments, baseline exception allowed.
+MODELS = {
+    "cgan": (ROOT / "ml/outputs/cgan_kaggle/cgan", "cgan_kaggle", [], True),
+    "hrfae": (ROOT / "ml/outputs/hrfae_kaggle/hrfae", "hrfae_kaggle", ["--arch", "hrfae", "--fp32-only"], False),
+}
 RACES = ["White", "Black", "Asian", "Indian", "Others"]
 FRAMES, LIMIT = 15, 10
 MAX_RANK_FAIL = 0.05
@@ -115,20 +122,35 @@ def rank(cands):
     return max(close, key=lambda c: c[1]["id_sim"])
 
 
+def candidates(ckpt_dir):
+    """Every CANDIDATE_EVERY steps plus the final checkpoint (8-4)."""
+    steps = sorted(int(p.stem.split("_")[1]) for p in ckpt_dir.glob("step_*.pt"))
+    if not steps:
+        raise SystemExit(f"no checkpoints in {ckpt_dir}")
+    return sorted({s for s in steps if s % CANDIDATE_EVERY == 0} | {steps[-1]})
+
+
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    report = [f"cGAN checkpoint selection (docs/model-plan.md 8-4), val main set, {FRAMES} frames, --limit {LIMIT}, seed 0"]
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", choices=list(MODELS), default="cgan")
+    args = parser.parse_args()
+    ckpt_dir, prefix, export_args, exception = MODELS[args.model]
+    out = RESULTS / f"{args.model}_selection"
+    out.mkdir(parents=True, exist_ok=True)
+    report = [f"{args.model} checkpoint selection (docs/model-plan.md 8-4, 10-6), val main set, "
+              f"{FRAMES} frames, --limit {LIMIT}, seed 0"]
     evaluated = []
-    for step in CANDIDATES:
-        ckpt = CKPT_DIR / f"step_{step:06d}.pt"
-        onnx = ONNX_DIR / f"cgan_kaggle_s{step:06d}.onnx"
+    for step in candidates(ckpt_dir):
+        ckpt = ckpt_dir / f"step_{step:06d}.pt"
+        onnx = ONNX_DIR / f"{prefix}_s{step:06d}.onnx"
         report.append(f"\ncandidate step {step}")
-        if run([PY, "ml/export_onnx.py", "--ckpt", str(ckpt), "--out", str(onnx)], OUT / f"export_s{step:06d}.log"):
+        if run([PY, "ml/export_onnx.py", "--ckpt", str(ckpt), "--out", str(onnx), *export_args],
+               out / f"export_s{step:06d}.log"):
             report.append("  ONNX export or operator check FAILED: not evaluated")
             continue
         report.append("  ONNX export and operator check: passed")
         code = run([PY, "eval/harness.py", "--model", str(onnx), "--frames", str(FRAMES), "--limit", str(LIMIT)],
-                   OUT / f"harness_s{step:06d}.log")
+                   out / f"harness_s{step:06d}.log")
         if code:
             report.append(f"  harness FAILED (exit {code}): not evaluated")
             continue
@@ -140,20 +162,23 @@ def main():
     passing = [c for c in evaluated if c[1]["pass"]]
     if passing:
         chosen, label = rank(passing), "selected (all gates passed)"
-    elif evaluated:
+    elif evaluated and exception:
         chosen, label = rank(evaluated), "gate-failing baseline (no checkpoint passed all gates; 8-4 baseline-only exception)"
+    elif evaluated:
+        chosen, label = None, "no checkpoint passed all gates; no exception for this model (10-6): report and stop"
     else:
         chosen, label = None, "nothing evaluated"
     report.append("\npassing candidates: " + (", ".join(str(c[0]) for c in passing) or "none"))
     if chosen:
         report.append(f"CHOICE: step {chosen[0]}, {label}")
-        onnx = ONNX_DIR / f"cgan_kaggle_s{chosen[0]:06d}.onnx"
-        code = run([PY, "eval/harness.py", "--model", str(onnx), "--frames", str(FRAMES)], OUT / f"harness_full_s{chosen[0]:06d}.log")
-        report.append(f"full val main set and strict subset evaluation: exit {code}, log {OUT / f'harness_full_s{chosen[0]:06d}.log'}")
+        onnx = ONNX_DIR / f"{prefix}_s{chosen[0]:06d}.onnx"
+        log = out / f"harness_full_s{chosen[0]:06d}.log"
+        code = run([PY, "eval/harness.py", "--model", str(onnx), "--frames", str(FRAMES)], log)
+        report.append(f"full val main set and strict subset evaluation: exit {code}, log {log}")
     else:
         report.append(f"CHOICE: none ({label})")
     text = "\n".join(report) + "\n"
-    (OUT / "selection.txt").write_text(text)
+    (out / "selection.txt").write_text(text)
     print(text)
 
 
