@@ -1,7 +1,7 @@
 // App name is not final. Change it only here.
 export const APP_NAME = "Browser Face Aging";
 
-// Placeholder range until the model's supported range is confirmed.
+// Service age range, fixed at 20-69 (docs/model-plan.md 10-15). The model contract below stays 20-89.
 export const AGE_MIN = 20;
 export const AGE_MAX = 69;
 
