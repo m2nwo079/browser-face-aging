@@ -8,9 +8,12 @@ Progress is saved after every label to eval/results/labeling/progress.json (not 
 Export writes the labels into the label column of both CSVs.
 
 Sets (--set): "review" = band sample + impostor review (7-5, default);
-"band-rest" = the remaining 0.8-0.9 pairs (7-7). Each set keeps its own progress file.
+"band-rest" = the remaining 0.8-0.9 pairs (7-7);
+"aging-check" = the 65-year human check, one face per item (10-8, built by eval/human_check_65.py).
+Each set keeps its own progress file and label list. For aging-check the page gets only opaque
+item ids; the key file (generated or real, target, source) is never read here.
 
-Usage: .venv/bin/python eval/labeling/server.py [--set review|band-rest] [--port 8765]
+Usage: .venv/bin/python eval/labeling/server.py [--set review|band-rest|aging-check] [--port 8765]
 Then open http://127.0.0.1:8765/
 """
 
@@ -23,17 +26,41 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = Path(__file__).resolve().parent / "index.html"
+PAIR_LABELS = ["same photo", "same person", "different person", "unsure"]
+PAIR_TEXT = {
+    "title": "Pair labeling (local review tool, not the product)",
+    "definitions": [
+        ["same photo", "The same shot, even if size, crop, compression, color, or mirroring differ."],
+        ["same person", "The same individual in a different shot."],
+        ["different person", "A different individual."],
+        ["unsure", "Cannot decide. Counted separately, never merged into another label."],
+    ],
+}
+AGING_LABELS = ["50s or younger", "60s", "70s or older", "not a usable face", "unsure"]
+AGING_TEXT = {
+    "title": "Age decade check (local review tool, not the product)",
+    "definitions": [
+        ["50s or younger", "The face looks 59 or younger."],
+        ["60s", "The face looks 60 to 69."],
+        ["70s or older", "The face looks 70 or older."],
+        ["not a usable face", "Too broken or distorted to judge an age."],
+        ["unsure", "Cannot decide. Counted separately, never merged into another label."],
+    ],
+}
+# Per set: label sources, progress file, label list, page text.
 SETS = {
     "review": ({
         "band": ROOT / "eval/results/duplicates/band_review/band_review.csv",
         "impostor": ROOT / "eval/results/impostor_review/impostor_review.csv",
-    }, ROOT / "eval/results/labeling/progress.json"),
+    }, ROOT / "eval/results/labeling/progress.json", PAIR_LABELS, PAIR_TEXT),
     "band-rest": ({
         "rest": ROOT / "eval/results/duplicates/band_08_09_rest/band_08_09_rest.csv",
-    }, ROOT / "eval/results/labeling/progress_band_08_09_rest.json"),
+    }, ROOT / "eval/results/labeling/progress_band_08_09_rest.json", PAIR_LABELS, PAIR_TEXT),
+    "aging-check": ({
+        "check": ROOT / "eval/results/labeling/aging_check_65/items.csv",
+    }, ROOT / "eval/results/labeling/progress_aging_check_65.json", AGING_LABELS, AGING_TEXT),
 }
-SOURCES, PROGRESS = SETS["review"]
-LABELS = ["same photo", "same person", "different person", "unsure"]
+SOURCES, PROGRESS, LABELS, TEXT = SETS["review"]
 SEED = 0
 HOST = "127.0.0.1"
 
@@ -98,7 +125,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/":
             return self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         if self.path == "/api/state":
-            return self.send(200, {"items": [i for i, _ in ITEMS], "labels": load_progress(), "choices": LABELS})
+            return self.send(200, {"items": [i for i, _ in ITEMS], "labels": load_progress(), "choices": LABELS,
+                                   "title": TEXT["title"], "definitions": TEXT["definitions"]})
         if self.path.startswith("/img/"):
             # Only images listed in the two CSVs, looked up by item id.
             path = IMAGES.get(self.path[len("/img/"):])
@@ -130,9 +158,9 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     port = args.port
-    SOURCES, PROGRESS = SETS[args.set]
+    SOURCES, PROGRESS, LABELS, TEXT = SETS[args.set]
     ITEMS = load_items()
     IMAGES = {item_id: ROOT / image for item_id, image in ITEMS}
     print(f"set {args.set}: progress file {PROGRESS.relative_to(ROOT)}")
-    print(f"{len(ITEMS)} pairs; open http://{HOST}:{port}/  (Ctrl+C to stop)")
+    print(f"{len(ITEMS)} items; open http://{HOST}:{port}/  (Ctrl+C to stop)")
     ThreadingHTTPServer((HOST, port), Handler).serve_forever()

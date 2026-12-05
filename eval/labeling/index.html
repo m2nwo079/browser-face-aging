@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pair Labeling</title>
+<title>Local Labeling</title>
 <style>
   :root { --bg: #fff; --fg: #1a1a1a; --muted: #666; --line: #ddd; --accent: #2457c5; }
   @media (prefers-color-scheme: dark) { :root { --bg: #161616; --fg: #eee; --muted: #aaa; --line: #333; --accent: #7aa2ff; } }
@@ -20,19 +20,14 @@
 </style>
 </head>
 <body>
-<h1>Pair labeling (local review tool, not the product)</h1>
-<dl>
-  <dt>1 same photo</dt><dd>The same shot, even if size, crop, compression, color, or mirroring differ.</dd>
-  <dt>2 same person</dt><dd>The same individual in a different shot.</dd>
-  <dt>3 different person</dt><dd>A different individual.</dd>
-  <dt>4 unsure</dt><dd>Cannot decide. Counted separately, never merged into another label.</dd>
-</dl>
+<h1 id="title"></h1>
+<dl id="definitions"></dl>
 <div id="status"></div>
-<img id="pair" alt="Two face images side by side">
+<img id="pair" alt="Face image to label">
 <div id="current"></div>
 <div class="row" id="buttons"></div>
 <div class="row">
-  <button id="back">Back (Left)</button><button id="skip">Skip (Right)</button><button id="next-open">Next unlabeled (N)</button><button id="export">Export to CSVs</button>
+  <button id="back">Back (Left)</button><button id="skip">Skip (Right)</button><button id="next-open">Next unlabeled (N)</button><button id="export">Export labels</button>
 </div>
 <p id="msg"></p>
 <script>
@@ -42,6 +37,14 @@ const $ = (id) => document.getElementById(id);
 async function init() {
   const s = await (await fetch("/api/state")).json();
   items = s.items; labels = s.labels; choices = s.choices;
+  $("title").textContent = s.title;
+  s.definitions.forEach(([name, text], k) => {
+    const dt = document.createElement("dt");
+    dt.textContent = `${k + 1} ${name}`;
+    const dd = document.createElement("dd");
+    dd.textContent = text;
+    $("definitions").append(dt, dd);
+  });
   choices.forEach((c, k) => {
     const b = document.createElement("button");
     b.textContent = `${k + 1} ${c}`;
@@ -49,7 +52,7 @@ async function init() {
     b.onclick = () => label(c);
     $("buttons").appendChild(b);
   });
-  // Resume at the first unlabeled pair.
+  // Resume at the first unlabeled item.
   const first = items.findIndex((id) => !(id in labels));
   pos = first === -1 ? 0 : first;
   show();
@@ -59,7 +62,7 @@ function show() {
   const id = items[pos];
   $("pair").src = `/img/${id}`;
   const done = items.filter((i) => i in labels).length;
-  $("status").textContent = `Pair ${pos + 1} of ${items.length}. Labeled ${done}.`;
+  $("status").textContent = `Item ${pos + 1} of ${items.length}. Labeled ${done}.`;
   $("current").textContent = labels[id] ? `Current label: ${labels[id]}` : "Not labeled";
   document.querySelectorAll("#buttons button").forEach((b) => b.classList.toggle("on", b.dataset.label === labels[id]));
 }
@@ -88,10 +91,11 @@ $("skip").onclick = () => move(1);
 $("next-open").onclick = nextOpen;
 $("export").onclick = async () => {
   const r = await (await fetch("/api/export", { method: "POST" })).json();
-  $("msg").textContent = `Exported ${r.written} labels into the two CSVs.`;
+  $("msg").textContent = `Exported ${r.written} labels into the label CSVs.`;
 };
 document.addEventListener("keydown", (e) => {
-  if (e.key >= "1" && e.key <= "4") label(choices[Number(e.key) - 1]);
+  const k = Number(e.key);
+  if (Number.isInteger(k) && k >= 1 && k <= choices.length) label(choices[k - 1]);
   else if (e.key === "ArrowLeft" || e.key === "Backspace") { e.preventDefault(); move(-1); }
   else if (e.key === "ArrowRight" || e.key === "s" || e.key === "S") move(1);
   else if (e.key === "n" || e.key === "N") nextOpen();
