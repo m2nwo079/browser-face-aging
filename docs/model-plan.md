@@ -2458,6 +2458,7 @@ Kaggle 노트북: `ml/kaggle/hrfae_train.ipynb`
 - 표본: val 주 평가 집합에서 10-13의 287장을 뺀 나머지(1,479장)에서 칸(연령대 × 인종)마다 최대 10장, 시드 1. 10-13 표본 목록은 `eval/lists/hrfae_sample_10-13.csv`로 고정했다. 하네스에 `--exclude-sample` 옵션을 추가했다.
 - 새 표본 구성(모델을 돌리지 않고 계산): 213장, 10-13 표본과 겹침 0장. 인종별 White 70, Black 48, Asian 27, Indian 46, Others 22. 10장 미만 칸: 40대 Asian 6, 40대 Others 2, 50대 Asian 1, 60대 Black 8, 60대 Indian 6. 빈 칸: 50대 Others, 60대 Asian, 60대 Others, 70대 Asian·Black·Indian, 80대 Asian·Black·Indian.
 - 한계: 작은 고령 칸은 10-13 표본이 이미 대부분 가져가, 새 표본은 비백인 고령 얼굴이 적다. 특히 Asian 27장은 대부분 20~40대다. 모든 인종이 n ≥ 10이라 인종별 판정은 된다.
+- 이 한계를 안고 진행한다 (2026-12-05, 기획 담당자). 이유: 모든 인종이 n ≥ 10이다. 젊은 쪽으로 치우친 Asian 입력은 서비스가 사용자를 현재 나이 이상으로 늙히는 방식과 맞는다. 고령 Asian 얼굴은, 통과한 후보가 있으면 전체 val 주 평가 집합 재평가에서 다룬다.
 - 10-13의 후보별 CSV는 새 실행이 같은 파일 이름을 덮어쓰므로 `eval/results/hrfae_selection/csv_10-13/`에 복사해 두었다. 10-13의 선택 결과 폴더도 그대로 남는다. 새 결과는 `eval/results/hrfae_selection_10-15/`에 쓴다. `eval/hrfae_diagnostics.py`는 `eval/results/`의 후보별 CSV를 읽으므로, 새 실행 뒤에 다시 돌리면 새 표본의 값이 나온다.
 - 실행 명령(커밋 뒤): `caffeinate -i nice .venv/bin/python eval/select_checkpoint.py --model hrfae --seed 1 --exclude-sample eval/lists/hrfae_sample_10-13.csv --out-name hrfae_selection_10-15`
 - 통과한 후보가 있으면 스크립트가 전체 val 주 평가 집합과 엄격 부분집합으로 다시 평가한다(이 재평가는 10-13 표본도 포함한 전체 집합이다). 그다음 10-8의 65세 사람 확인을 준비한다. test는 최종 보고까지 쓰지 않는다.
