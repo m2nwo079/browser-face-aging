@@ -23,10 +23,22 @@ For --model hrfae there is no exception: if none passes, nothing is selected (re
 The HRFAE-style model is exported as FP32 only (10-12).
 The selected checkpoint is then evaluated on the full val main set and strict subset.
 
+G5 calibration (10-19, models with calibration on: the two age-weight runs): aging-direction frames only
+(target >= source age), each frame target t <= 69 compared with real val main faces labeled t +/- 2 years:
+gap(t) = median MiVOLO of generated frames - median MiVOLO of those real faces; a frame needs n >= 10 on
+both sides. Per decade 30s-60s the mean of its frame gaps must satisfy |gap| <= 3.0 years. Asian is
+reported separately under the same n rule and is not gated; Asian is also reported with a t +/- 5 year
+window (report only, 10-20). Candidates of several --model runs are pooled and ranked together.
+Ranking with G5 on (10-20): among candidates passing all gates including G5, the smallest maximum
+|gap| over the 30s-60s decades; within 0.25 years of the best, the higher overall median identity
+similarity. Rho does not rank these candidates. G5 is applied to the limit-10 sample and again to the full val main set of the
+selected checkpoint; a full-set G5 failure is reported and the run stops there (no fallback).
+
 A fresh sample disjoint from an earlier one: --seed N --exclude-sample <csv> (passed to the harness),
 written to its own --out-name folder (10-15).
 
-Usage: .venv/bin/python eval/select_checkpoint.py [--model cgan|hrfae] [--seed N] [--exclude-sample CSV] [--out-name NAME]
+Usage: .venv/bin/python eval/select_checkpoint.py [--model MODEL [MODEL ...]] [--seed N] [--exclude-sample CSV] [--out-name NAME]
+       .venv/bin/python eval/select_checkpoint.py --calibration-only <per_frame.csv>   (print G5 for one file)
 """
 
 import argparse
@@ -43,13 +55,24 @@ ONNX_DIR = ROOT / "ml/outputs/onnx"
 RESULTS = ROOT / "eval/results"
 PY = sys.executable
 CANDIDATE_EVERY = 4000
+HRFAE_EXPORT = ["--arch", "hrfae", "--fp32-only"]
 # Per model: checkpoint folder, ONNX name prefix, extra export arguments, baseline exception allowed,
-# G4 protocol ("gate_ref_20_89": 8-4, "own_race_20_69": 10-15).
+# G4 protocol ("gate_ref_20_89": 8-4, "own_race_20_69": 10-15), G5 calibration gate (10-19).
 MODELS = {
-    "cgan": (ROOT / "ml/outputs/cgan_kaggle/cgan", "cgan_kaggle", [], True, "gate_ref_20_89"),
-    "hrfae": (ROOT / "ml/outputs/hrfae_kaggle/hrfae", "hrfae_kaggle", ["--arch", "hrfae", "--fp32-only"], False,
-              "own_race_20_69"),
+    "cgan": (ROOT / "ml/outputs/cgan_kaggle/cgan", "cgan_kaggle", [], True, "gate_ref_20_89", False),
+    "hrfae": (ROOT / "ml/outputs/hrfae_kaggle/hrfae", "hrfae_kaggle", HRFAE_EXPORT, False, "own_race_20_69", False),
+    "hrfae_age3": (ROOT / "ml/outputs/hrfae_age3_kaggle/hrfae", "hrfae_age3_kaggle", HRFAE_EXPORT, False,
+                   "own_race_20_69", True),
+    "hrfae_age10": (ROOT / "ml/outputs/hrfae_age10_kaggle/hrfae", "hrfae_age10_kaggle", HRFAE_EXPORT, False,
+                    "own_race_20_69", True),
 }
+MAIN_EXCLUSIONS = ROOT / "eval/lists/main_exclusions.csv"
+CAL_MAX_GAP = 3.0
+CAL_WINDOW = 2
+# Asian report-only window (10-20); not a criterion.
+ASIAN_WIDE_WINDOW = 5
+CAL_TIE = 0.25
+CAL_DECADES = [30, 40, 50, 60]
 ACCEPTANCE = RESULTS / "mivolo_acceptance_val.csv"
 TRAIN_MAX_AGE = 69
 # 10-15: MiVOLO predicted on label age, real val faces with labels 20-69, per race. Fixed before measuring;
@@ -83,6 +106,65 @@ def nanmedian(values):
     v = np.array([float(x) for x in values], dtype=float)
     v = v[~np.isnan(v)]
     return (float(np.median(v)) if len(v) else float("nan")), len(v)
+
+
+def real_faces():
+    """(label age, MiVOLO prediction, race name) for real val main faces (MiVOLO acceptance run)."""
+    with open(MAIN_EXCLUSIONS) as f:
+        excluded = {r["file"] for r in csv.DictReader(f) if r["split"] == "val"}
+    with open(ACCEPTANCE) as f:
+        return [(float(r["age"]), float(r["pred"]), RACES[int(r["race"])])
+                for r in csv.DictReader(f) if r["file"] not in excluded]
+
+
+def calibration(frame_path, race=None, window=CAL_WINDOW):
+    """G5 per decade: {decade: (mean gap or None, frames used, frames in decade)} plus per-frame detail."""
+    real = [(a, p) for a, p, rc in real_faces() if race is None or rc == race]
+    gen = {}
+    with open(frame_path) as f:
+        for r in csv.DictReader(f):
+            t, src = float(r["target_age"]), int(r["file"].split("_")[0])
+            if t <= TRAIN_MAX_AGE and t >= src and (race is None or RACES[int(r["race"])] == race):
+                gen.setdefault(t, []).append(float(r["pred_age"]))
+    frames, decades = {}, {}
+    for t in sorted(gen):
+        ref = [p for a, p in real if abs(a - t) <= window]
+        ok = len(gen[t]) >= MIN_N and len(ref) >= MIN_N
+        frames[t] = (float(np.median(gen[t]) - np.median(ref)) if ok else None, len(gen[t]), len(ref))
+    for d in CAL_DECADES:
+        ts = [t for t in frames if int(t) // 10 * 10 == d]
+        used = [frames[t][0] for t in ts if frames[t][0] is not None]
+        decades[d] = (float(np.mean(used)) if used else None, len(used), len(ts))
+    return decades, frames
+
+
+def calibration_gate(frame_path):
+    dec, frames = calibration(frame_path)
+    ok = all(v[0] is not None and abs(v[0]) <= CAL_MAX_GAP for v in dec.values())
+    asian, _ = calibration(frame_path, "Asian")
+    asian_wide, _ = calibration(frame_path, "Asian", ASIAN_WIDE_WINDOW)
+    worst = max(abs(v[0]) for v in dec.values()) if all(v[0] is not None for v in dec.values()) else float("inf")
+    return {"decades": dec, "frames": frames, "asian": asian, "asian_wide": asian_wide, "max_gap": worst, "pass": ok}
+
+
+def fmt_calibration(cal):
+    fmt_gap = lambda v: "n < 10, not summarized" if v[0] is None else f"{v[0]:+.2f} ({v[1]}/{v[2]} frames)"
+    lines = [f"  G5 calibration, aging frames, real faces t +/- {CAL_WINDOW} y, |gap| <= {CAL_MAX_GAP} per decade 30s-60s"]
+    for d, v in cal["decades"].items():
+        verdict = "FAIL" if v[0] is None or abs(v[0]) > CAL_MAX_GAP else "PASS"
+        lines.append(f"     {d}s all    {fmt_gap(v)}  {verdict}   | Asian (report only) +/-{CAL_WINDOW} y "
+                     f"{fmt_gap(cal['asian'][d])}, +/-{ASIAN_WIDE_WINDOW} y {fmt_gap(cal['asian_wide'][d])}")
+    lines.append("     frames: " + ", ".join(f"{t:.1f} {'-' if g is None else f'{g:+.1f}'} (gen {ng}, real {nr})"
+                                         for t, (g, ng, nr) in cal["frames"].items()))
+    lines.append(f"  G5: {'PASS' if cal['pass'] else 'FAIL'}, max |gap| over 30s-60s {cal['max_gap']:.2f}")
+    return "\n".join(lines)
+
+
+def rank_calibrated(cands):
+    """10-20: smallest max |calibration gap|; within CAL_TIE of the best, higher identity similarity."""
+    best = min(c[1]["cal_max"] for c in cands)
+    close = [c for c in cands if c[1]["cal_max"] <= best + CAL_TIE]
+    return max(close, key=lambda c: c[1]["id_sim"])
 
 
 def own_race_references():
@@ -184,60 +266,84 @@ def candidates(ckpt_dir):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", choices=list(MODELS), default="cgan")
+    parser.add_argument("--model", choices=list(MODELS), nargs="+", default=["cgan"],
+                        help="one model, or several runs whose candidates are pooled (10-19)")
     parser.add_argument("--seed", type=int, default=0, help="harness sampling seed")
     parser.add_argument("--exclude-sample", default=None, help="CSV of images from an earlier sample to leave out")
     parser.add_argument("--out-name", default=None, help="results folder name (default <model>_selection)")
+    parser.add_argument("--calibration-only", default=None, help="print G5 for one per-frame CSV and exit")
     args = parser.parse_args()
-    ckpt_dir, prefix, export_args, exception, g4_mode = MODELS[args.model]
-    out = RESULTS / (args.out_name or f"{args.model}_selection")
+    if args.calibration_only:
+        print(fmt_calibration(calibration_gate(Path(args.calibration_only))))
+        return
+    if len({MODELS[m][3] for m in args.model}) > 1 or len({MODELS[m][5] for m in args.model}) > 1:
+        raise SystemExit("pooled models must share the same exception rule and G5 setting")
+    ranker = rank_calibrated if MODELS[args.model[0]][5] else rank
+    exception = MODELS[args.model[0]][3]
+    out = RESULTS / (args.out_name or f"{'+'.join(args.model)}_selection")
     out.mkdir(parents=True, exist_ok=True)
     sample_args = ["--seed", str(args.seed)] + (["--exclude-sample", args.exclude_sample] if args.exclude_sample else [])
-    report = [f"{args.model} checkpoint selection (docs/model-plan.md 8-4, 10-6, 10-15), val main set, "
-              f"{FRAMES} frames, --limit {LIMIT}, seed {args.seed}, excluded sample: {args.exclude_sample or 'none'}, "
-              f"G4 protocol {g4_mode}"]
-    if g4_mode == "own_race_20_69":
+    report = [f"{' + '.join(args.model)} checkpoint selection (docs/model-plan.md 8-4, 10-6, 10-15, 10-19), val main set, "
+              f"{FRAMES} frames, --limit {LIMIT}, seed {args.seed}, excluded sample: {args.exclude_sample or 'none'}"]
+    if any(MODELS[m][4] == "own_race_20_69" for m in args.model):
         report.append(f"own-race reference slopes 20-69 (recomputed, match the fixed values): {own_race_references()}")
     evaluated = []
-    for step in candidates(ckpt_dir):
-        ckpt = ckpt_dir / f"step_{step:06d}.pt"
-        onnx = ONNX_DIR / f"{prefix}_s{step:06d}.onnx"
-        report.append(f"\ncandidate step {step}")
-        if run([PY, "ml/export_onnx.py", "--ckpt", str(ckpt), "--out", str(onnx), *export_args],
-               out / f"export_s{step:06d}.log"):
-            report.append("  ONNX export or operator check FAILED: not evaluated")
-            continue
-        report.append("  ONNX export and operator check: passed")
-        code = run([PY, "eval/harness.py", "--model", str(onnx), "--frames", str(FRAMES), "--limit", str(LIMIT),
-                    *sample_args], out / f"harness_s{step:06d}.log")
-        if code:
-            report.append(f"  harness FAILED (exit {code}): not evaluated")
-            continue
-        rows = read_rows(RESULTS / f"{onnx.stem}_val_per_image.csv")
-        if g4_mode == "own_race_20_69":
-            res = gates(add_own_race_ratio(rows, RESULTS / f"{onnx.stem}_val_per_frame.csv"), "g4_ratio")
-        else:
-            res = gates(rows)
-        evaluated.append((step, res))
-        report.append(fmt(res))
-        print("\n".join(report[-1:]), flush=True)
+    for model in args.model:
+        ckpt_dir, prefix, export_args, _, g4_mode, cal_on = MODELS[model]
+        report.append(f"\nmodel {model}: G4 protocol {g4_mode}, G5 calibration {'on' if cal_on else 'off'}")
+        for step in candidates(ckpt_dir):
+            ckpt = ckpt_dir / f"step_{step:06d}.pt"
+            onnx = ONNX_DIR / f"{prefix}_s{step:06d}.onnx"
+            report.append(f"\ncandidate {model} step {step}")
+            if run([PY, "ml/export_onnx.py", "--ckpt", str(ckpt), "--out", str(onnx), *export_args],
+                   out / f"export_{prefix}_s{step:06d}.log"):
+                report.append("  ONNX export or operator check FAILED: not evaluated")
+                continue
+            report.append("  ONNX export and operator check: passed")
+            code = run([PY, "eval/harness.py", "--model", str(onnx), "--frames", str(FRAMES), "--limit", str(LIMIT),
+                        *sample_args], out / f"harness_{prefix}_s{step:06d}.log")
+            if code:
+                report.append(f"  harness FAILED (exit {code}): not evaluated")
+                continue
+            rows = read_rows(RESULTS / f"{onnx.stem}_val_per_image.csv")
+            frame_path = RESULTS / f"{onnx.stem}_val_per_frame.csv"
+            if g4_mode == "own_race_20_69":
+                res = gates(add_own_race_ratio(rows, frame_path), "g4_ratio")
+            else:
+                res = gates(rows)
+            text = fmt(res)
+            if cal_on:
+                cal = calibration_gate(frame_path)
+                res["pass"] = res["pass"] and cal["pass"]
+                res["cal_max"] = cal["max_gap"]
+                text += "\n" + fmt_calibration(cal) + f"\n  ALL GATES INCLUDING G5: {'PASS' if res['pass'] else 'FAIL'}"
+            evaluated.append(((model, step), res))
+            report.append(text)
+            print(text, flush=True)
 
     passing = [c for c in evaluated if c[1]["pass"]]
     if passing:
-        chosen, label = rank(passing), "selected (all gates passed)"
+        chosen, label = ranker(passing), "selected (all gates passed)"
     elif evaluated and exception:
         chosen, label = rank(evaluated), "gate-failing baseline (no checkpoint passed all gates; 8-4 baseline-only exception)"
     elif evaluated:
         chosen, label = None, "no checkpoint passed all gates; no exception for this model (10-6): report and stop"
     else:
         chosen, label = None, "nothing evaluated"
-    report.append("\npassing candidates: " + (", ".join(str(c[0]) for c in passing) or "none"))
+    report.append("\npassing candidates: " + (", ".join(f"{m} {s}" for (m, s), _ in passing) or "none"))
     if chosen:
-        report.append(f"CHOICE: step {chosen[0]}, {label}")
-        onnx = ONNX_DIR / f"{prefix}_s{chosen[0]:06d}.onnx"
-        log = out / f"harness_full_s{chosen[0]:06d}.log"
+        (model, step), _ = chosen
+        prefix, cal_on = MODELS[model][1], MODELS[model][5]
+        report.append(f"CHOICE: {model} step {step}, {label}")
+        onnx = ONNX_DIR / f"{prefix}_s{step:06d}.onnx"
+        log = out / f"harness_full_{prefix}_s{step:06d}.log"
         code = run([PY, "eval/harness.py", "--model", str(onnx), "--frames", str(FRAMES)], log)
         report.append(f"full val main set and strict subset evaluation: exit {code}, log {log}")
+        if cal_on and code == 0:
+            cal = calibration_gate(RESULTS / f"{onnx.stem}_val_per_frame.csv")
+            report.append("full val main set calibration:\n" + fmt_calibration(cal))
+            if not cal["pass"]:
+                report.append("FULL-SET G5 FAILED: the selected checkpoint is not confirmed. Report and stop (10-19).")
     else:
         report.append(f"CHOICE: none ({label})")
     text = "\n".join(report) + "\n"
