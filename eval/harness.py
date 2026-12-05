@@ -167,6 +167,9 @@ def main():
     parser.add_argument("--limit", type=int, default=0, help="max images per decade x race cell, 0 = all")
     parser.add_argument("--frames", type=int, default=COMPARE_FRAMES, help="timelapse frames from 20 to 89")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--exclude-sample", default=None,
+                        help="CSV with a 'file' column: images left out before sampling, for a sample disjoint "
+                             "from an earlier one (docs/model-plan.md 10-15)")
     parser.add_argument("--use-test", action="store_true", help="final reporting only")
     args = parser.parse_args()
 
@@ -177,7 +180,12 @@ def main():
     sess = ort.InferenceSession(args.model, providers=["CPUExecutionProvider"])
     main_ex = read_list(LISTS / "main_exclusions.csv", subset)
     strict_ex = read_list(LISTS / "strict_exclusions.csv", subset)
-    ds = UTKFace(subset, exclude=main_ex)
+    prior = set()
+    if args.exclude_sample:
+        with open(args.exclude_sample) as f:
+            prior = {r["file"] for r in csv.DictReader(f)}
+        print(f"excluding {len(prior)} images of an earlier sample ({args.exclude_sample}) before sampling, seed {args.seed}")
+    ds = UTKFace(subset, exclude=main_ex | prior)
     ages = np.linspace(age_mod.AGE_MIN, age_mod.AGE_MAX, args.frames)
     targets = [np.array([age_mod.normalize(float(a))], dtype=np.float32) for a in ages]
     ref_slope, ref_n = reference_slope()
