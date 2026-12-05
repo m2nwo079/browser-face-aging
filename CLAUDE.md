@@ -53,7 +53,7 @@
 - 동적 INT8 양자화를 쓰지 않는다. `ConvInteger`와 `DynamicQuantizeLinear`가 생기는데, ONNX Runtime Web 1.22.0은 WebGPU에서 이를 지원하지 않으며, 작은 모델에서는 WebAssembly에서도 FP32보다 느렸다.
 - 나이 채널을 `ConstantOfShape`가 생기는 방식으로 만들지 않는다. 대신 기존 텐서에 곱셈과 덧셈을 적용한다.
 - 내보낼 때마다 그래프의 모든 연산자가 고정 버전의 `onnxruntime-web/docs/webgpu-operators.md`에 있는지 확인한다. 빠진 연산자가 있으면 내보내기 실패로 처리한다.
-- 모델마다 배포 정밀도는 그 모델의 브라우저 출력 확인(고정 기준과 비교)으로 정한다. 현재 HRFAE 방식 모델은 WebGPU FP16이 기준을 넘어, WebGPU와 WebAssembly 모두 FP32로 배포한다(`docs/model-plan.md` 10-10, 10-12). WebAssembly만 되는 기기에는 작은 모델을 배포한다.
+- 모델마다 배포 정밀도는 그 모델의 브라우저 출력 확인(고정 기준과 비교)으로 정한다. 현재 HRFAE 방식 모델은 WebGPU FP16이 기준을 넘어, WebGPU와 WebAssembly 모두 FP32로 배포한다(`docs/model-plan.md` 10-10, 10-12). WebAssembly만 되는 기기도 같은 FP32 모델을 쓰고, 타임랩스 프레임 수를 줄인다. 더 작은 모델 변형은 앞으로의 선택지로 둔다.
 
 ## 브라우저 런타임 규칙
 
