@@ -78,14 +78,14 @@ class Generator(nn.Module):
 
 class Discriminator(nn.Module):
     """Unconditional PatchGAN: 32, 64, 128, 256, 512, 1 channels, padding 1, BatchNorm, LeakyReLU 0.2.
-    At 128px the patch map is 6x6."""
+    At 128px the patch map is 6x6. bn=False drops BatchNorm (v2, docs/model-plan.md 10-26, 10-27)."""
 
-    def __init__(self, sn=True):
+    def __init__(self, sn=True, bn=True):
         super().__init__()
         layers, cin = [], 3
         for i, (cout, stride) in enumerate([(32, 2), (64, 2), (128, 2), (256, 2), (512, 1)]):
             layers.append(sn_conv(cin, cout, 4, stride, sn, padding=1))
-            if i > 0:
+            if i > 0 and bn:
                 layers.append(nn.BatchNorm2d(cout))
             layers.append(nn.LeakyReLU(0.2))
             cin = cout
@@ -110,6 +110,7 @@ if __name__ == "__main__":
     y = G(x, a)
     assert y.shape == x.shape and y.abs().max() <= 1
     assert D(y).shape == (2, 1, 6, 6), D(y).shape
+    assert Discriminator(bn=False)(y).shape == (2, 1, 6, 6)
     G.eval()
     with torch.no_grad():
         before = G(x, a)

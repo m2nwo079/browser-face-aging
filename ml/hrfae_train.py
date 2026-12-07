@@ -4,14 +4,17 @@ Losses (10-2, 10-8):
   D: LSGAN, (D(real) - 1)^2 + D(fake)^2, plus R1 on real images, gamma/2 * E[|grad_x D(x)|^2], gamma 10
   G: LSGAN (D(fake) - 1)^2
      + 10 * L1 reconstruction G(x, source age) vs x                (source age = UTKFace label)
-     + 1 * |R(G(x, t)) - t| / 34.5                                  (R = frozen age regressor, t in years)
-No identity loss. The discriminator is unconditional.
+     + age weight * |R(T(G(x, t))) - t| / 34.5                       (R = frozen age regressor, t in years)
+T is the identity, or with --age-transform blur-downup one of blur or downup per image, p 1/2 each
+(v2, docs/model-plan.md 10-26, 10-27). No identity loss. The discriminator is unconditional;
+--d-no-bn drops its BatchNorm (v2).
 
 Target ages (10-11): integers 20-69. With probability 0.5 from the ages at least 25 years away
 from the source (paper rule), otherwise uniform over 20-69. The I/O contract stays 20-89.
 
-The age regressor (ml/age_regressor.py, 9-6) is training loss only. Its checkpoint must match
-the pinned SHA-256 or the run stops. Its weights are frozen and it stays in eval mode.
+The age regressor is training loss only. Its checkpoint must match the pinned SHA-256 or the run
+stops. Pinned: the blur/downup-augmented regressor (docs 10-24-3, 10-25-2). Runs v1, w3 and w10
+used the 9-6 regressor (REGRESSOR_9_6), kept here for the diagnostics in eval/. Its weights are frozen and it stays in eval mode.
 
 Checkpoints (step_XXXXXX.pt) hold G, D, both optimizer states, the step, the arguments, the
 versions and the regressor hash, so --resume continues from the latest one. Data order, target
@@ -36,16 +39,19 @@ from torch.utils.data import DataLoader
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import age as age_mod  # noqa: E402
-from age_regressor import AgeRegressor  # noqa: E402
+from age_regressor import AgeRegressor, blur, downup  # noqa: E402
 from cgan import latest_checkpoint, step_generator, versions  # noqa: E402
 from data import UTKFace  # noqa: E402
 from hrfae import Discriminator, Generator  # noqa: E402
 
 ML = Path(__file__).resolve().parent
 OUT_DIR = ML / "outputs/hrfae"
-REGRESSOR = ML / "outputs/age_regressor/best.pt"
-# docs/model-plan.md 9-6.
-REGRESSOR_SHA256 = "41ae21e863b235687ef851d8bd5fbe2ac772f42431d01776d8a059dfa2a2c388"
+REGRESSOR = ML / "outputs/age_regressor_aug/best.pt"
+# docs/model-plan.md 10-24-3, pinned for v2 (10-25-2, 10-27).
+REGRESSOR_SHA256 = "f0402a0d6849a75e813f7f0c3f5d7f710890ddab950f57040a6d0a14fdba9671"
+# docs/model-plan.md 9-6: the regressor of runs v1, w3 and w10.
+REGRESSOR_9_6 = ML / "outputs/age_regressor/best.pt"
+REGRESSOR_9_6_SHA256 = "41ae21e863b235687ef851d8bd5fbe2ac772f42431d01776d8a059dfa2a2c388"
 TARGET_MIN, TARGET_MAX = 20, 69
 AGE_HALF_RANGE = 34.5
 
@@ -54,10 +60,10 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def load_regressor(path, dev):
+def load_regressor(path, dev, pinned=REGRESSOR_SHA256):
     got = sha256(path)
-    if got != REGRESSOR_SHA256:
-        raise SystemExit(f"age regressor sha256 {got} != pinned {REGRESSOR_SHA256}. Not training.")
+    if got != pinned:
+        raise SystemExit(f"age regressor sha256 {got} != pinned {pinned}. Not training.")
     R = AgeRegressor(pretrained=False)
     R.load_state_dict(torch.load(path, map_location="cpu", weights_only=True)["model"])
     R.eval().requires_grad_(False)
@@ -88,6 +94,9 @@ def main():
     parser.add_argument("--gap", type=int, default=25)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--no-flip", action="store_true", help="disable the train-only horizontal flip")
+    parser.add_argument("--age-transform", choices=["none", "blur-downup"], default="none",
+                        help="blur-downup: blur or downup (p 1/2 each) on generated images before the age loss (v2)")
+    parser.add_argument("--d-no-bn", action="store_true", help="discriminator without BatchNorm (v2)")
     parser.add_argument("--ckpt-every", type=int, default=0, help="save step_XXXXXX.pt every N steps (0: only at the end)")
     parser.add_argument("--resume", action="store_true", help="continue from the latest step_*.pt in --out-dir")
     parser.add_argument("--out-dir", default=str(OUT_DIR))
@@ -106,7 +115,7 @@ def main():
     R = load_regressor(args.regressor, dev)
     ds = UTKFace("train") if args.data_dir is None else UTKFace("train", data_dir=args.data_dir)
     per_epoch = len(ds) // args.batch
-    G, D = Generator().to(dev), Discriminator().to(dev)
+    G, D = Generator().to(dev), Discriminator(bn=not args.d_no_bn).to(dev)
     # Paper: Adam, lr 1e-4; betas are not stated, so the 8-3 values are used (10-5).
     opt_g = torch.optim.Adam(G.parameters(), args.lr, betas=(0.5, 0.999))
     opt_d = torch.optim.Adam(D.parameters(), args.lr, betas=(0.5, 0.999))
@@ -163,7 +172,12 @@ def main():
             # Generator: adversarial, reconstruction at the source age, frozen-regressor age loss.
             loss_adv = (D(fake) - 1).pow(2).mean()
             loss_rec = F.l1_loss(G(x, a), x)
-            loss_age = (R(fake) - t_years).abs().mean() / AGE_HALF_RANGE
+            seen = fake
+            if args.age_transform == "blur-downup":
+                # v2 (docs 10-27): always one of the two, so hatching cannot pay off on any sample.
+                use_blur = (torch.rand(fake.shape[0], generator=g) < 0.5).to(dev).view(-1, 1, 1, 1)
+                seen = torch.where(use_blur, blur(fake), downup(fake))
+            loss_age = (R(seen) - t_years).abs().mean() / AGE_HALF_RANGE
             loss_g = loss_adv + args.rec * loss_rec + args.age * loss_age
             opt_g.zero_grad()
             loss_g.backward()
