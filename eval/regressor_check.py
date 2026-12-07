@@ -41,7 +41,7 @@ import age as age_mod  # noqa: E402
 from age_eval import MivoloAge  # noqa: E402
 from data import UTKFace  # noqa: E402
 from harness import pick, read_list  # noqa: E402
-from hrfae_train import REGRESSOR, load_regressor  # noqa: E402
+from hrfae_train import REGRESSOR_9_6, REGRESSOR_9_6_SHA256, load_regressor  # noqa: E402
 from human_check_65 import to_png  # noqa: E402
 
 RESULTS = ROOT / "eval/results"
@@ -71,7 +71,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
 
     dev = "mps" if torch.backends.mps.is_available() else "cpu"
-    reg = load_regressor(REGRESSOR, dev)
+    reg = load_regressor(REGRESSOR_9_6, dev, REGRESSOR_9_6_SHA256)
     mivolo = MivoloAge(device=dev)
     ds = UTKFace("val", exclude=read_list(ROOT / "eval/lists/main_exclusions.csv", "val"))
     idx = pick(ds, LIMIT, SEED)

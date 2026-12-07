@@ -34,6 +34,13 @@ Ranking with G5 on (10-20): among candidates passing all gates including G5, the
 similarity. Rho does not rank these candidates. G5 is applied to the limit-10 sample and again to the full val main set of the
 selected checkpoint; a full-set G5 failure is reported and the run stops there (no fallback).
 
+G6 artifact gate (10-24, --model hrfae_v2): over every generated frame with target <= 69, the share
+with spectral peak > 224.6 (real val main p99, eval/artifact_check.py metrics) must be <= 5% overall and
+for each race with n >= 10. Applied to the limit-10 sample and again to the full val main set of the
+selected checkpoint (a full-set failure is reported and the run stops). Reported with it, not gated:
+hf and chroma shares, the exploitation monitor (training regressor and 9-6 regressor minus MiVOLO on
+aging frames, per decade) and the discriminator probe AUC (10-26-2). Ranking as with G5 (10-20).
+
 A fresh sample disjoint from an earlier one: --seed N --exclude-sample <csv> (passed to the harness),
 written to its own --out-name folder (10-15).
 
@@ -49,22 +56,31 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import torch
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "eval"))
+import artifact_check as artifact  # noqa: E402
+
+DEVICE = "mps" if torch.backends.mps.is_available() else "cpu"
 ONNX_DIR = ROOT / "ml/outputs/onnx"
 RESULTS = ROOT / "eval/results"
 PY = sys.executable
 CANDIDATE_EVERY = 4000
 HRFAE_EXPORT = ["--arch", "hrfae", "--fp32-only"]
 # Per model: checkpoint folder, ONNX name prefix, extra export arguments, baseline exception allowed,
-# G4 protocol ("gate_ref_20_89": 8-4, "own_race_20_69": 10-15), G5 calibration gate (10-19).
+# G4 protocol ("gate_ref_20_89": 8-4, "own_race_20_69": 10-15), G5 calibration gate (10-19),
+# G6 artifact gate with the exploitation monitor and discriminator probe (10-24, 10-26).
 MODELS = {
-    "cgan": (ROOT / "ml/outputs/cgan_kaggle/cgan", "cgan_kaggle", [], True, "gate_ref_20_89", False),
-    "hrfae": (ROOT / "ml/outputs/hrfae_kaggle/hrfae", "hrfae_kaggle", HRFAE_EXPORT, False, "own_race_20_69", False),
+    "cgan": (ROOT / "ml/outputs/cgan_kaggle/cgan", "cgan_kaggle", [], True, "gate_ref_20_89", False, False),
+    "hrfae": (ROOT / "ml/outputs/hrfae_kaggle/hrfae", "hrfae_kaggle", HRFAE_EXPORT, False, "own_race_20_69", False,
+              False),
     "hrfae_age3": (ROOT / "ml/outputs/hrfae_age3_kaggle/hrfae", "hrfae_age3_kaggle", HRFAE_EXPORT, False,
-                   "own_race_20_69", True),
+                   "own_race_20_69", True, False),
     "hrfae_age10": (ROOT / "ml/outputs/hrfae_age10_kaggle/hrfae", "hrfae_age10_kaggle", HRFAE_EXPORT, False,
-                    "own_race_20_69", True),
+                    "own_race_20_69", True, False),
+    "hrfae_v2": (ROOT / "ml/outputs/hrfae_v2_kaggle/hrfae", "hrfae_v2_kaggle", HRFAE_EXPORT, False,
+                 "own_race_20_69", True, True),
 }
 MAIN_EXCLUSIONS = ROOT / "eval/lists/main_exclusions.csv"
 CAL_MAX_GAP = 3.0
@@ -276,8 +292,8 @@ def main():
     if args.calibration_only:
         print(fmt_calibration(calibration_gate(Path(args.calibration_only))))
         return
-    if len({MODELS[m][3] for m in args.model}) > 1 or len({MODELS[m][5] for m in args.model}) > 1:
-        raise SystemExit("pooled models must share the same exception rule and G5 setting")
+    if any(len({MODELS[m][k] for m in args.model}) > 1 for k in (3, 5, 6)):
+        raise SystemExit("pooled models must share the same exception rule, G5 and G6 settings")
     ranker = rank_calibrated if MODELS[args.model[0]][5] else rank
     exception = MODELS[args.model[0]][3]
     out = RESULTS / (args.out_name or f"{'+'.join(args.model)}_selection")
@@ -289,7 +305,7 @@ def main():
         report.append(f"own-race reference slopes 20-69 (recomputed, match the fixed values): {own_race_references()}")
     evaluated = []
     for model in args.model:
-        ckpt_dir, prefix, export_args, _, g4_mode, cal_on = MODELS[model]
+        ckpt_dir, prefix, export_args, _, g4_mode, cal_on, g6_on = MODELS[model]
         report.append(f"\nmodel {model}: G4 protocol {g4_mode}, G5 calibration {'on' if cal_on else 'off'}")
         for step in candidates(ckpt_dir):
             ckpt = ckpt_dir / f"step_{step:06d}.pt"
@@ -316,7 +332,14 @@ def main():
                 cal = calibration_gate(frame_path)
                 res["pass"] = res["pass"] and cal["pass"]
                 res["cal_max"] = cal["max_gap"]
-                text += "\n" + fmt_calibration(cal) + f"\n  ALL GATES INCLUDING G5: {'PASS' if res['pass'] else 'FAIL'}"
+                text += "\n" + fmt_calibration(cal)
+            if g6_on:
+                art = artifact.candidate_metrics(onnx, [r["file"] for r in rows], frame_path, DEVICE)
+                res["pass"] = res["pass"] and art["g6_pass"]
+                text += "\n" + artifact.fmt_candidate_metrics(art)
+                text += f"\n  discriminator probe AUC (report only): {artifact.d_probe(ckpt, DEVICE):.3f}"
+            if cal_on:
+                text += f"\n  ALL GATES INCLUDING G5{' AND G6' if g6_on else ''}: {'PASS' if res['pass'] else 'FAIL'}"
             evaluated.append(((model, step), res))
             report.append(text)
             print(text, flush=True)
@@ -333,7 +356,7 @@ def main():
     report.append("\npassing candidates: " + (", ".join(f"{m} {s}" for (m, s), _ in passing) or "none"))
     if chosen:
         (model, step), _ = chosen
-        prefix, cal_on = MODELS[model][1], MODELS[model][5]
+        prefix, cal_on, g6_on = MODELS[model][1], MODELS[model][5], MODELS[model][6]
         report.append(f"CHOICE: {model} step {step}, {label}")
         onnx = ONNX_DIR / f"{prefix}_s{step:06d}.onnx"
         log = out / f"harness_full_{prefix}_s{step:06d}.log"
@@ -344,6 +367,12 @@ def main():
             report.append("full val main set calibration:\n" + fmt_calibration(cal))
             if not cal["pass"]:
                 report.append("FULL-SET G5 FAILED: the selected checkpoint is not confirmed. Report and stop (10-19).")
+        if g6_on and code == 0:
+            files = [r["file"] for r in read_rows(RESULTS / f"{onnx.stem}_val_per_image.csv")]
+            art = artifact.candidate_metrics(onnx, files, RESULTS / f"{onnx.stem}_val_per_frame.csv", DEVICE)
+            report.append("full val main set artifact gate and monitor:\n" + artifact.fmt_candidate_metrics(art))
+            if not art["g6_pass"]:
+                report.append("FULL-SET G6 FAILED: the selected checkpoint is not confirmed. Report and stop (10-26).")
     else:
         report.append(f"CHOICE: none ({label})")
     text = "\n".join(report) + "\n"

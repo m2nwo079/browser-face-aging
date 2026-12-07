@@ -53,7 +53,7 @@ import age as age_mod  # noqa: E402
 from data import UTKFace  # noqa: E402
 from age_regressor import AgeRegressor, blur, downup  # noqa: E402
 from harness import pick, read_list  # noqa: E402
-from hrfae_train import REGRESSOR, load_regressor, sha256  # noqa: E402
+from hrfae_train import REGRESSOR, REGRESSOR_9_6, REGRESSOR_9_6_SHA256, load_regressor, sha256  # noqa: E402
 
 RESULTS = ROOT / "eval/results"
 ONNX = ROOT / "ml/outputs/onnx"
@@ -122,6 +122,116 @@ def metrics(img):
     return hf(y), peak(y), hf(power(img[0] - img[1]))
 
 
+# ---- v2 gate G6 and reported metrics (docs/model-plan.md 10-24, 10-26), used by eval/select_checkpoint.py ----
+# G6 threshold: p99 of peak over the real val main faces (10-23-2), fixed by the 10-24 decision.
+G6_PEAK = 224.6
+G6_MAX_SHARE = 0.05
+G6_MIN_N = 10
+# Real val main p99 of hf and chroma (10-23-2), report only.
+HF_P99, CHROMA_P99 = 0.02417, 0.02902
+PROBE_TARGET = 65
+PROBE_FAKES = ONNX / "hrfae_kaggle_s016000.onnx"
+
+
+def val_main():
+    return UTKFace("val", exclude=read_list(ROOT / "eval/lists/main_exclusions.csv", "val"))
+
+
+def candidate_metrics(onnx_path, files, frame_csv, dev):
+    """G6 (gate) and the exploitation monitor (report) for one candidate over the images in `files`.
+
+    Frames: the harness's 15 targets limited to <= 69. G6 uses every such frame; the monitor uses
+    the G5 frame set (target >= source age) and MiVOLO readings from the harness per-frame CSV.
+    """
+    ds = val_main()
+    by_file = {r["file"]: i for i, r in enumerate(ds.rows)}
+    ages = np.linspace(age_mod.AGE_MIN, age_mod.AGE_MAX, FRAMES)
+    ages = ages[ages <= TRAIN_MAX]
+    targets = [np.array([age_mod.normalize(float(a))], dtype=np.float32) for a in ages]
+    with open(frame_csv) as f:
+        miv = {(r["file"], round(float(r["target_age"]), 3)): float(r["pred_age"]) for r in csv.DictReader(f)}
+    regs = {"train": load_regressor(REGRESSOR, dev), "9-6": load_regressor(REGRESSOR_9_6, dev, REGRESSOR_9_6_SHA256)}
+    sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+    mets, mon = [], []
+    for file in files:
+        i = by_file[file]
+        x, _, race = ds[i]
+        src = int(ds.rows[i]["age"])
+        frames = np.concatenate([sess.run(["output"], {"image": x.unsqueeze(0).numpy(), "age": t})[0]
+                                 for t in targets])
+        mets += [(race,) + metrics(fr) for fr in frames]
+        keep = ages >= src
+        if keep.any():
+            batch = torch.from_numpy(frames[keep])
+            with torch.no_grad():
+                reads = {"train plain": regs["train"](batch.to(dev)), "train blur": regs["train"](blur(batch).to(dev)),
+                         "train downup": regs["train"](downup(batch).to(dev)), "9-6 plain": regs["9-6"](batch.to(dev))}
+            reads = {k: v.cpu().numpy() for k, v in reads.items()}
+            for k, a in enumerate(ages[keep]):
+                mon.append((float(a), miv[(file, round(float(a), 3))], *(float(reads[n][k]) for n in reads)))
+    arr = np.array([m[1:] for m in mets])
+    races = np.array([m[0] for m in mets])
+    over = arr[:, 1] > G6_PEAK
+    share = {"all": (float(over.mean()), len(over))}
+    for k, rc in enumerate(RACES):
+        sel = races == k
+        share[rc] = (float(over[sel].mean()) if sel.any() else float("nan"), int(sel.sum()))
+    ok = all(v[0] <= G6_MAX_SHARE for name, v in share.items() if v[1] >= G6_MIN_N)
+    with np.errstate(invalid="ignore"):
+        report = {"peak median": float(np.median(arr[:, 1])),
+                  "hf share": float((arr[:, 0] > HF_P99).mean()),
+                  "chroma share": float(np.nanmean(np.where(np.isnan(arr[:, 2]), np.nan, arr[:, 2] > CHROMA_P99)))}
+    names = ["train plain", "train blur", "train downup", "9-6 plain"]
+    monitor = {}
+    for d in DECADES:
+        ts = sorted({m[0] for m in mon if int(m[0]) // 10 * 10 == d})
+        if ts:
+            med = np.mean([np.median([m[1:] for m in mon if m[0] == t], axis=0) for t in ts], axis=0)
+            monitor[d] = {n: float(med[1 + j] - med[0]) for j, n in enumerate(names)}
+    return {"g6_share": share, "g6_pass": ok, "report": report, "monitor": monitor}
+
+
+def fmt_candidate_metrics(res):
+    lines = [f"  G6 artifact: share of frames (target <= {TRAIN_MAX}) with peak > {G6_PEAK}, <= {G6_MAX_SHARE} "
+             f"overall and per race (judged when n >= {G6_MIN_N})"]
+    for name, (v, n) in res["g6_share"].items():
+        verdict = "not judged" if n < G6_MIN_N else ("PASS" if v <= G6_MAX_SHARE else "FAIL")
+        lines.append(f"     {name:7} {v:.3f} (n {n})  {verdict}")
+    r = res["report"]
+    lines.append(f"  G6: {'PASS' if res['g6_pass'] else 'FAIL'}; report only: peak median {r['peak median']:.1f}, "
+                 f"hf share > real p99 {r['hf share']:.3f}, chroma share > real p99 {r['chroma share']:.3f}")
+    lines.append("  exploitation monitor (report only): regressor - MiVOLO on aging frames, per decade")
+    for d, v in res["monitor"].items():
+        lines.append(f"     {d}s " + ", ".join(f"{n} {g:+.1f}" for n, g in v.items()))
+    return "\n".join(lines)
+
+
+_probe_cache = {}
+
+
+def d_probe(ckpt_path, dev):
+    """Report only: AUC of the checkpoint's discriminator (eval mode) separating the 287 real sample faces
+    from v1 16k outputs at target 65 (hatching confirmed, 10-22). 1.0: every real face scores above every fake."""
+    from hrfae import Discriminator
+    if not _probe_cache:
+        ds = val_main()
+        idx = pick(ds, LIMIT, SEED)
+        real = torch.stack([ds[i][0] for i in idx])
+        sess = ort.InferenceSession(str(PROBE_FAKES), providers=["CPUExecutionProvider"])
+        age = np.array([age_mod.normalize(PROBE_TARGET)], dtype=np.float32)
+        fake = torch.from_numpy(np.concatenate([sess.run(["output"], {"image": x[None].numpy(), "age": age})[0]
+                                                for x in real]))
+        _probe_cache.update(real=real, fake=fake)
+    state = torch.load(ckpt_path, map_location="cpu", weights_only=True)
+    D = Discriminator(bn=not state.get("args", {}).get("d_no_bn", False))
+    D.load_state_dict(state["D"])
+    D = D.eval().to(dev)
+    with torch.no_grad():
+        sr = D(_probe_cache["real"].to(dev)).mean(dim=(1, 2, 3)).cpu().numpy()
+        sf = D(_probe_cache["fake"].to(dev)).mean(dim=(1, 2, 3)).cpu().numpy()
+    return float((sr[:, None] > sf[None, :]).mean() + 0.5 * (sr[:, None] == sf[None, :]).mean())
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--max-images", type=int, default=0, help="quick check on the first N sampled images")
@@ -139,8 +249,8 @@ def main():
         reg = reg.eval().requires_grad_(False).to(dev)
         reg_note = f"regressor {args.regressor} sha256 {sha256(args.regressor)} (not the pinned 9-6 regressor)"
     else:
-        reg = load_regressor(REGRESSOR, dev)
-        reg_note = f"regressor {REGRESSOR.name} sha256 {sha256(REGRESSOR)} (pinned 9-6)"
+        reg = load_regressor(REGRESSOR_9_6, dev, REGRESSOR_9_6_SHA256)
+        reg_note = f"regressor {REGRESSOR_9_6} sha256 {sha256(REGRESSOR_9_6)} (9-6)"
     ds = UTKFace("val", exclude=read_list(ROOT / "eval/lists/main_exclusions.csv", "val"))
     idx = pick(ds, LIMIT, SEED)
     if args.max_images:
