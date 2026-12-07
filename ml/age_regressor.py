@@ -22,8 +22,10 @@ from pathlib import Path
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 import torchvision
 from torch.utils.data import DataLoader
+from torchvision.transforms import functional as TF
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import age as age_mod  # noqa: E402
@@ -40,6 +42,16 @@ MAE_LIMIT = 6.0
 BIAS_LIMIT = 5.0
 DECADE_MIN_N = 30
 CELL_MIN_N = 10
+
+
+def blur(x):
+    """Gaussian blur, kernel 5, sigma 1.0 (docs/model-plan.md 10-23-1). Shared with eval/artifact_check.py."""
+    return TF.gaussian_blur(x, [5, 5], [1.0, 1.0])
+
+
+def downup(x):
+    """Bilinear 128 -> 64 (antialias) -> 128 (docs/model-plan.md 10-23-1). Shared with eval/artifact_check.py."""
+    return F.interpolate(F.interpolate(x, size=64, mode="bilinear", antialias=True), size=128, mode="bilinear")
 
 
 class AgeRegressor(nn.Module):
@@ -155,6 +167,8 @@ def main():
     parser.add_argument("--out-dir", default=str(OUT_DIR))
     parser.add_argument("--commit", default=None, help="git commit of this code, stored in the checkpoint")
     parser.add_argument("--report-only", action="store_true", help="score best.pt in --out-dir, no training")
+    parser.add_argument("--aug", choices=["none", "blur-downup"], default="none",
+                        help="blur-downup: per train image, none, blur or downup with p 1/3 each (docs 10-24)")
     parser.add_argument("--device", default="mps" if torch.backends.mps.is_available() else "cpu")
     args = parser.parse_args()
 
@@ -172,6 +186,7 @@ def main():
         loader = DataLoader(train, batch_size=args.batch, shuffle=True, drop_last=True, num_workers=args.workers,
                             generator=torch.Generator().manual_seed(args.seed))
         flip_gen = torch.Generator().manual_seed(args.seed + 1)
+        aug_gen = torch.Generator().manual_seed(args.seed + 2)
         meta = versions(args.commit)
         print(f"train {len(train)} images, val main {len(val)} images, {len(loader)} steps per epoch, versions {meta}")
         best, since = float("inf"), 0
@@ -182,6 +197,10 @@ def main():
                 # Horizontal flip, p 0.5, train only (docs/model-plan.md 9-2).
                 mask = torch.rand(len(x), generator=flip_gen) < 0.5
                 x = torch.where(mask.view(-1, 1, 1, 1), x.flip(-1), x)
+                if args.aug == "blur-downup":
+                    # Train only (docs/model-plan.md 10-24): 0 keep, 1 blur, 2 downup, p 1/3 each.
+                    pick = torch.randint(0, 3, (len(x),), generator=aug_gen).view(-1, 1, 1, 1)
+                    x = torch.where(pick == 1, blur(x), torch.where(pick == 2, downup(x), x))
                 target = age_mod.denormalize(a.squeeze(1))
                 loss = (model(x.to(dev)) - target.to(dev)).abs().mean()
                 opt.zero_grad()
