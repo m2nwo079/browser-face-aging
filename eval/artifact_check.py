@@ -28,7 +28,10 @@ Generated frames: every frame with target <= 69 (both directions). Real referenc
 sample inputs and all real val main faces. Reported: median and p95 per group, and the share of
 generated frames above the real val main p99, overall and per race.
 
-Usage: .venv/bin/python eval/artifact_check.py [--max-images N --out DIR]   (N > 0: quick check)
+Usage: .venv/bin/python eval/artifact_check.py [--max-images N --out DIR] [--regressor CKPT]   (N > 0: quick check)
+
+--regressor (10-24) reads with a retrained regressor; the 10-22 consistency check is then skipped, and
+the 10-24 rule (real faces within 1.0 y in every decade under blur and downup) is printed.
 """
 
 import argparse
@@ -42,15 +45,15 @@ import onnxruntime as ort
 import torch
 import torch.nn.functional as F
 from PIL import Image
-from torchvision.transforms import functional as TF
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "ml"))
 sys.path.insert(0, str(ROOT / "eval"))
 import age as age_mod  # noqa: E402
 from data import UTKFace  # noqa: E402
+from age_regressor import AgeRegressor, blur, downup  # noqa: E402
 from harness import pick, read_list  # noqa: E402
-from hrfae_train import REGRESSOR, load_regressor  # noqa: E402
+from hrfae_train import REGRESSOR, load_regressor, sha256  # noqa: E402
 
 RESULTS = ROOT / "eval/results"
 ONNX = ROOT / "ml/outputs/onnx"
@@ -80,9 +83,8 @@ def jpeg(x):
 
 TRANSFORMS = {
     "plain": lambda x: x,
-    "blur": lambda x: TF.gaussian_blur(x, [5, 5], [1.0, 1.0]),
-    "downup": lambda x: F.interpolate(F.interpolate(x, size=64, mode="bilinear", antialias=True),
-                                      size=128, mode="bilinear"),
+    "blur": blur,
+    "downup": downup,
     "shift": lambda x: F.pad(x, (SHIFT, 0, SHIFT, 0), mode="reflect")[:, :, :128, :128],
     "jpeg": jpeg,
 }
@@ -124,12 +126,21 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--max-images", type=int, default=0, help="quick check on the first N sampled images")
     parser.add_argument("--out", default=str(RESULTS / "artifact_check"))
+    parser.add_argument("--regressor", default=None,
+                        help="another regressor checkpoint (10-24 retrained); default: the pinned 9-6 regressor")
     args = parser.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
     dev = "mps" if torch.backends.mps.is_available() else "cpu"
-    reg = load_regressor(REGRESSOR, dev)
+    if args.regressor:
+        reg = AgeRegressor(pretrained=False)
+        reg.load_state_dict(torch.load(args.regressor, map_location="cpu", weights_only=True)["model"])
+        reg = reg.eval().requires_grad_(False).to(dev)
+        reg_note = f"regressor {args.regressor} sha256 {sha256(args.regressor)} (not the pinned 9-6 regressor)"
+    else:
+        reg = load_regressor(REGRESSOR, dev)
+        reg_note = f"regressor {REGRESSOR.name} sha256 {sha256(REGRESSOR)} (pinned 9-6)"
     ds = UTKFace("val", exclude=read_list(ROOT / "eval/lists/main_exclusions.csv", "val"))
     idx = pick(ds, LIMIT, SEED)
     if args.max_images:
@@ -148,7 +159,7 @@ def main():
                 res[name] = reg(t(x).to(dev)).flatten().cpu().numpy()
         return res
 
-    report, rows = [], []
+    report, rows = [reg_note], []
     images = {i: ds[i][0] for i in idx}
     real = torch.stack([images[i] for i in idx])
     real_reg = read_all(real)
@@ -166,12 +177,14 @@ def main():
             r = read_all(torch.from_numpy(frames))
             for k, a in enumerate(ages):
                 m_val, r_ref = miv[(name, file, round(float(a), 3))]
-                worst = max(worst, abs(r["plain"][k] - r_ref))
+                if not args.regressor:
+                    worst = max(worst, abs(r["plain"][k] - r_ref))
                 rows.append((name, file, src, race, float(a), m_val) + tuple(float(r[t][k]) for t in TRANSFORMS))
                 if a <= TRAIN_MAX:
                     mets.append((race,) + metrics(frames[k]))
         gen_metrics[name] = mets
-        report.append(f"{name}: {model.name}, untransformed regressor max |difference| vs 10-22 frames.csv {worst:.4f} y")
+        check = "n/a (different regressor)" if args.regressor else f"{worst:.4f} y"
+        report.append(f"{name}: {model.name}, untransformed regressor max |difference| vs 10-22 frames.csv {check}")
 
     with open(out / "frames.csv", "w", newline="") as f:
         w = csv.writer(f)
@@ -229,6 +242,8 @@ def main():
         likely = all(pulls[t].values()) and stay[t]
         report.append(f"  {t:7} pulls for {sum(pulls[t].values())} of 3 models, real faces stay within {REAL_TOL} y: "
                       f"{'yes' if stay[t] else 'no'} -> {'LIKELY TO HELP' if likely else 'not supported'}")
+    report.append(f"10-24 rule, training transforms blur and downup: real faces within {REAL_TOL} y in every decade: "
+                  f"{'PASS' if stay['blur'] and stay['downup'] else 'FAIL'}")
 
     # Part 2: spectral metrics.
     ref_idx = range(len(ds)) if not args.max_images else idx
