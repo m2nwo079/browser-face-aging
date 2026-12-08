@@ -11,6 +11,10 @@ nms 0.4, CPU execution. Aligned 128 px face crops fill the frame and are not fou
 alone, so the 128 size is required for this project's images.
 
 Parity with the official package: eval/arcface_parity.py.
+
+gender_age() adds the buffalo_l genderage model (insightface 2.1 Attribute.get path, evaluation only,
+docs/model-plan.md 10-30): 96 px crop around the first detected box, scale 96 / (1.5 * longer box side),
+no rotation, RGB, mean 0, std 1 (normalization is inside the graph). Parity: eval/genderage_parity.py.
 """
 
 import hashlib
@@ -32,6 +36,9 @@ DET_THRESH = 0.5
 NMS_THRESH = 0.4
 DET_MEAN, DET_STD = 127.5, 128.0
 REC_MEAN, REC_STD = 127.5, 127.5
+GENDERAGE_FILE = "genderage.onnx"
+GENDERAGE_SHA256 = "4fde69b1c810857b88c64a335084f1c3fe8f01246c9a191b48c7bb756d6652fb"
+GA_SIZE = 96
 STRIDES = (8, 16, 32)
 NUM_ANCHORS = 2
 REC_SIZE = 112
@@ -92,6 +99,7 @@ def nms(dets, thresh=NMS_THRESH):
 
 class ArcFace:
     def __init__(self, model_dir=MODEL_DIR):
+        self.model_dir = model_dir
         for name, digest in MODEL_SHA256.items():
             got = hashlib.sha256((model_dir / name).read_bytes()).hexdigest()
             assert got == digest, f"{name} hash {got} != pinned {digest}"
@@ -169,6 +177,28 @@ class ArcFace:
         blob = cv2.dnn.blobFromImages([aligned], 1.0 / REC_STD, (REC_SIZE, REC_SIZE),
                                       (REC_MEAN, REC_MEAN, REC_MEAN), swapRB=True)
         return self.rec.run(self.rec_outputs, {self.rec_input: np.ascontiguousarray(blob, dtype=np.float32)})[0][0]
+
+    def gender_age(self, img):
+        """img: BGR uint8. Returns (gender 0 female / 1 male or None, age int or None, raw [3] or None, box [4] or None)."""
+        if not hasattr(self, "ga"):
+            path = self.model_dir / GENDERAGE_FILE
+            got = hashlib.sha256(path.read_bytes()).hexdigest()
+            assert got == GENDERAGE_SHA256, f"{GENDERAGE_FILE} hash {got} != pinned {GENDERAGE_SHA256}"
+            self.ga = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+        dets, _ = self.detect(img)
+        if len(dets) == 0:
+            return None, None, None, None
+        # float32 arithmetic on the float32 box, as insightface does; float64 here shifts warpAffine rounding.
+        box = dets[0, :4]
+        w, h = box[2] - box[0], box[3] - box[1]
+        cx, cy = (box[2] + box[0]) / 2, (box[3] + box[1]) / 2
+        scale = GA_SIZE / (max(w, h) * 1.5)
+        tx, ty = cx * scale, cy * scale
+        m = np.array([[scale, 0, GA_SIZE / 2 - tx], [0, scale, GA_SIZE / 2 - ty]], dtype=np.float64)
+        crop = cv2.warpAffine(img, m, (GA_SIZE, GA_SIZE), borderValue=0.0)
+        blob = cv2.dnn.blobFromImage(crop, 1.0, (GA_SIZE, GA_SIZE), (0.0, 0.0, 0.0), swapRB=True)
+        pred = self.ga.run(None, {self.ga.get_inputs()[0].name: blob})[0][0]
+        return int(np.argmax(pred[:2])), int(np.round(pred[2] * 100)), pred.astype(np.float32), box.astype(np.float64)
 
     def embed(self, img):
         """img: BGR uint8. Returns (embedding [512] or None, kps [5,2] or None, det score or nan)."""

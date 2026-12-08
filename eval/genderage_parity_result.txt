@@ -1,0 +1,10 @@
+genderage parity: eval/arcface.py gender_age() (onnxruntime only) vs official insightface FaceAnalysis
+sample: 30 real val faces (seed 20, as eval/arcface_parity.py) + the same faces at target 65 by v2 30k; buffalo_l det_10g + genderage, CPU
+ours: onnxruntime 1.22.0, opencv 5.1.0, numpy 2.5.5
+official: {'insightface': '2.1', 'onnxruntime': '1.22.0', 'opencv': '5.1.0', 'numpy': '2.5.5', 'scikit-image': '0.26.0'}
+faces found: ours 60, official 60 of 60, same outcome on every image: True
+box: max abs diff 0.000015 px (<= 0.01)
+raw genderage output: max abs diff 1.54e-03 (<= 0.0001)
+gender: identical on every detected image: True
+integer age identical (reported only): 1.000
+RESULT: FAIL
