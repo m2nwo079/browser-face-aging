@@ -41,6 +41,16 @@ selected checkpoint (a full-set failure is reported and the run stops). Reported
 hf and chroma shares, the exploitation monitor (training regressor and 9-6 regressor minus MiVOLO on
 aging frames, per decade) and the discriminator probe AUC (10-26-2). Ranking as with G5 (10-20).
 
+Visual gate (10-30, 10-32, --model hrfae_v3), two stages:
+  stage 1 (no --visual-verdicts): G1-G6 for every candidate as above, then one blinded sheet per evaluated
+     candidate (visual/<code>.png: 10 fixed val inputs, columns input, target 45, target 65; codes shuffled
+     with seed 0), an empty visual/visual_verdicts.csv for the planning owner, the code key in
+     visual_key/visual_key.csv (not to be opened before judging) and stage1_state.json. Stops there.
+  stage 2 (--visual-verdicts <filled csv>): reads stage1_state.json and the verdicts, applies the 10-32-1
+     rule per code (Q1 artifact "y" <= 1 of 10, Q2 painted "y" = 0, Q3 older "y" >= 7, Q4 same person
+     "y" >= 9; u never counts as y), a candidate passes only with G1-G6 and the visual gate, then ranks
+     (10-20) and runs the full val stage. Stops on an incomplete or malformed verdict file.
+
 A fresh sample disjoint from an earlier one: --seed N --exclude-sample <csv> (passed to the harness),
 written to its own --out-name folder (10-15).
 
@@ -49,8 +59,9 @@ Usage: .venv/bin/python eval/select_checkpoint.py [--model MODEL [MODEL ...]] [-
 """
 
 import argparse
-
 import csv
+import json
+import random
 import subprocess
 import sys
 from pathlib import Path
@@ -70,18 +81,24 @@ CANDIDATE_EVERY = 4000
 HRFAE_EXPORT = ["--arch", "hrfae", "--fp32-only"]
 # Per model: checkpoint folder, ONNX name prefix, extra export arguments, baseline exception allowed,
 # G4 protocol ("gate_ref_20_89": 8-4, "own_race_20_69": 10-15), G5 calibration gate (10-19),
-# G6 artifact gate with the exploitation monitor and discriminator probe (10-24, 10-26).
+# G6 artifact gate with the exploitation monitor and discriminator probe (10-24, 10-26), visual gate (10-32).
 MODELS = {
-    "cgan": (ROOT / "ml/outputs/cgan_kaggle/cgan", "cgan_kaggle", [], True, "gate_ref_20_89", False, False),
+    "cgan": (ROOT / "ml/outputs/cgan_kaggle/cgan", "cgan_kaggle", [], True, "gate_ref_20_89", False, False, False),
     "hrfae": (ROOT / "ml/outputs/hrfae_kaggle/hrfae", "hrfae_kaggle", HRFAE_EXPORT, False, "own_race_20_69", False,
-              False),
+              False, False),
     "hrfae_age3": (ROOT / "ml/outputs/hrfae_age3_kaggle/hrfae", "hrfae_age3_kaggle", HRFAE_EXPORT, False,
-                   "own_race_20_69", True, False),
+                   "own_race_20_69", True, False, False),
     "hrfae_age10": (ROOT / "ml/outputs/hrfae_age10_kaggle/hrfae", "hrfae_age10_kaggle", HRFAE_EXPORT, False,
-                    "own_race_20_69", True, False),
+                    "own_race_20_69", True, False, False),
     "hrfae_v2": (ROOT / "ml/outputs/hrfae_v2_kaggle/hrfae", "hrfae_v2_kaggle", HRFAE_EXPORT, False,
-                 "own_race_20_69", True, True),
+                 "own_race_20_69", True, True, False),
+    "hrfae_v3": (ROOT / "ml/outputs/hrfae_v3_kaggle/hrfae", "hrfae_v3_kaggle", HRFAE_EXPORT, False,
+                 "own_race_20_69", True, True, True),
 }
+# Visual gate rule (10-32-1): per candidate, counts over the 10 fixed images.
+VISUAL_Q1_MAX_YES, VISUAL_Q2_MAX_YES, VISUAL_Q3_MIN_YES, VISUAL_Q4_MIN_YES = 1, 0, 7, 9
+VISUAL_IMAGES, VISUAL_SEED = 10, 0
+VERDICT_COLUMNS = ["code", "image", "q1_artifact", "q2_painted", "q3_older", "q4_same", "note"]
 MAIN_EXCLUSIONS = ROOT / "eval/lists/main_exclusions.csv"
 CAL_MAX_GAP = 3.0
 CAL_WINDOW = 2
@@ -280,6 +297,80 @@ def candidates(ckpt_dir):
     return sorted({s for s in steps if s % CANDIDATE_EVERY == 0} | {steps[-1]})
 
 
+def visual_stage1(out, evaluated):
+    """Blinded sheets, the empty verdict form, the hidden key and the stage-1 state (10-32-1)."""
+    vis, key_dir = out / "visual", out / "visual_key"
+    vis.mkdir(exist_ok=True)
+    key_dir.mkdir(exist_ok=True)
+    order = list(range(len(evaluated)))
+    random.Random(VISUAL_SEED).shuffle(order)
+    codes = {}
+    for n, k in enumerate(order, 1):
+        (model, step), _ = evaluated[k]
+        code = f"c{n}"
+        codes[code] = (model, step)
+        artifact.visual_sheet(ONNX_DIR / f"{MODELS[model][1]}_s{step:06d}.onnx", vis / f"{code}.png")
+    with open(vis / "visual_verdicts.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(VERDICT_COLUMNS)
+        for code in sorted(codes, key=lambda c: int(c[1:])):
+            for image in range(1, VISUAL_IMAGES + 1):
+                w.writerow([code, image, "", "", "", "", ""])
+    with open(key_dir / "visual_key.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["code", "model", "step"])
+        w.writerows([c, m, s] for c, (m, s) in codes.items())
+    state = [{"model": m, "step": s, "pass": r["pass"], "cal_max": r.get("cal_max"), "id_sim": r["id_sim"]}
+             for (m, s), r in evaluated]
+    (out / "stage1_state.json").write_text(json.dumps(state, indent=1))
+    return (f"\nSTAGE 1 DONE: {len(codes)} blinded sheets in {vis} (rows: 10 fixed inputs; columns: input, "
+            f"target {artifact.VISUAL_TARGETS[0]}, target {artifact.VISUAL_TARGETS[1]}). Fill {vis / 'visual_verdicts.csv'} "
+            f"(q1, q2: y/n; q3, q4: y/n/u), then rerun with --visual-verdicts. Do not open {key_dir} before judging.")
+
+
+def visual_pass(rows):
+    """10-32-1 rule over one code's rows; returns (pass, counts)."""
+    yes = {q: sum(r[q] == "y" for r in rows) for q in ("q1_artifact", "q2_painted", "q3_older", "q4_same")}
+    ok = (yes["q1_artifact"] <= VISUAL_Q1_MAX_YES and yes["q2_painted"] <= VISUAL_Q2_MAX_YES
+          and yes["q3_older"] >= VISUAL_Q3_MIN_YES and yes["q4_same"] >= VISUAL_Q4_MIN_YES)
+    return ok, yes
+
+
+def visual_stage2(out, verdict_path):
+    """Stage-1 state plus the filled verdicts -> evaluated candidates whose pass includes the visual gate."""
+    state = json.loads((out / "stage1_state.json").read_text())
+    with open(out / "visual_key" / "visual_key.csv") as f:
+        key = {r["code"]: (r["model"], int(r["step"])) for r in csv.DictReader(f)}
+    with open(verdict_path) as f:
+        rows = list(csv.DictReader(f))
+    allowed = {"q1_artifact": {"y", "n"}, "q2_painted": {"y", "n"}, "q3_older": {"y", "n", "u"}, "q4_same": {"y", "n", "u"}}
+    problems = [f"{r['code']} image {r['image']}: {q}={r[q]!r}" for r in rows for q, ok in allowed.items()
+                if r[q].strip().lower() not in ok]
+    by_code = {}
+    for r in rows:
+        by_code.setdefault(r["code"], []).append({q: r[q].strip().lower() for q in allowed})
+    for code in key:
+        if len(by_code.get(code, [])) != VISUAL_IMAGES:
+            problems.append(f"{code}: {len(by_code.get(code, []))} rows, expected {VISUAL_IMAGES}")
+    if problems:
+        raise SystemExit("verdict file incomplete or malformed, nothing ranked:\n  " + "\n  ".join(problems[:20]))
+    lines = [f"\nVISUAL GATE (10-32-1: q1 y <= {VISUAL_Q1_MAX_YES}, q2 y <= {VISUAL_Q2_MAX_YES}, q3 y >= "
+             f"{VISUAL_Q3_MIN_YES}, q4 y >= {VISUAL_Q4_MIN_YES} of {VISUAL_IMAGES}), verdicts {verdict_path}, key revealed:"]
+    visual = {}
+    for code in sorted(key, key=lambda c: int(c[1:])):
+        ok, yes = visual_pass(by_code[code])
+        visual[key[code]] = ok
+        lines.append(f"  {code} = {key[code][0]} step {key[code][1]}: " + ", ".join(f"{q} y {n}" for q, n in yes.items())
+                     + f" -> {'PASS' if ok else 'FAIL'}")
+    evaluated = []
+    for c in state:
+        res = {"pass": c["pass"] and visual[(c["model"], c["step"])], "cal_max": c["cal_max"], "id_sim": c["id_sim"]}
+        lines.append(f"  {c['model']} step {c['step']}: G1-G6 {'PASS' if c['pass'] else 'FAIL'}, visual "
+                     f"{'PASS' if visual[(c['model'], c['step'])] else 'FAIL'} -> {'PASS' if res['pass'] else 'FAIL'}")
+        evaluated.append(((c["model"], c["step"]), res))
+    return evaluated, "\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", choices=list(MODELS), nargs="+", default=["cgan"],
@@ -288,12 +379,17 @@ def main():
     parser.add_argument("--exclude-sample", default=None, help="CSV of images from an earlier sample to leave out")
     parser.add_argument("--out-name", default=None, help="results folder name (default <model>_selection)")
     parser.add_argument("--calibration-only", default=None, help="print G5 for one per-frame CSV and exit")
+    parser.add_argument("--visual-verdicts", default=None,
+                        help="stage 2 of the visual gate (hrfae_v3): the filled visual_verdicts.csv")
     args = parser.parse_args()
     if args.calibration_only:
         print(fmt_calibration(calibration_gate(Path(args.calibration_only))))
         return
-    if any(len({MODELS[m][k] for m in args.model}) > 1 for k in (3, 5, 6)):
-        raise SystemExit("pooled models must share the same exception rule, G5 and G6 settings")
+    if any(len({MODELS[m][k] for m in args.model}) > 1 for k in (3, 5, 6, 7)):
+        raise SystemExit("pooled models must share the same exception rule, G5, G6 and visual gate settings")
+    visual_on = MODELS[args.model[0]][7]
+    if args.visual_verdicts and not visual_on:
+        raise SystemExit("--visual-verdicts applies only to models with the visual gate")
     ranker = rank_calibrated if MODELS[args.model[0]][5] else rank
     exception = MODELS[args.model[0]][3]
     out = RESULTS / (args.out_name or f"{'+'.join(args.model)}_selection")
@@ -304,8 +400,12 @@ def main():
     if any(MODELS[m][4] == "own_race_20_69" for m in args.model):
         report.append(f"own-race reference slopes 20-69 (recomputed, match the fixed values): {own_race_references()}")
     evaluated = []
-    for model in args.model:
-        ckpt_dir, prefix, export_args, _, g4_mode, cal_on, g6_on = MODELS[model]
+    stage2 = visual_on and args.visual_verdicts
+    if stage2:
+        evaluated, visual_report = visual_stage2(out, Path(args.visual_verdicts))
+        report.append(visual_report)
+    for model in ([] if stage2 else args.model):
+        ckpt_dir, prefix, export_args, _, g4_mode, cal_on, g6_on, _ = MODELS[model]
         report.append(f"\nmodel {model}: G4 protocol {g4_mode}, G5 calibration {'on' if cal_on else 'off'}")
         for step in candidates(ckpt_dir):
             ckpt = ckpt_dir / f"step_{step:06d}.pt"
@@ -337,13 +437,19 @@ def main():
                 art = artifact.candidate_metrics(onnx, [r["file"] for r in rows], frame_path, DEVICE)
                 res["pass"] = res["pass"] and art["g6_pass"]
                 text += "\n" + artifact.fmt_candidate_metrics(art)
-                text += f"\n  discriminator probe AUC (report only): {artifact.d_probe(ckpt, DEVICE):.3f}"
+                text += f"\n  discriminator probe AUC (report only): {artifact.fmt_probe(artifact.d_probe(ckpt, DEVICE))}"
             if cal_on:
                 text += f"\n  ALL GATES INCLUDING G5{' AND G6' if g6_on else ''}: {'PASS' if res['pass'] else 'FAIL'}"
             evaluated.append(((model, step), res))
             report.append(text)
             print(text, flush=True)
 
+    if visual_on and not stage2:
+        report.append(visual_stage1(out, evaluated))
+        text = "\n".join(report) + "\n"
+        (out / "selection_stage1.txt").write_text(text)
+        print(text)
+        return
     passing = [c for c in evaluated if c[1]["pass"]]
     if passing:
         chosen, label = ranker(passing), "selected (all gates passed)"

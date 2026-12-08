@@ -37,6 +37,7 @@ the 10-24 rule (real faces within 1.0 y in every decade under blur and downup) i
 import argparse
 import csv
 import io
+import random
 import sys
 from pathlib import Path
 
@@ -211,8 +212,9 @@ _probe_cache = {}
 
 def d_probe(ckpt_path, dev):
     """Report only: AUC of the checkpoint's discriminator (eval mode) separating the 287 real sample faces
-    from v1 16k outputs at target 65 (hatching confirmed, 10-22). 1.0: every real face scores above every fake."""
-    from hrfae import Discriminator
+    from v1 16k outputs at target 65 (hatching confirmed, 10-22). 1.0: every real face scores above every fake.
+    A two-scale discriminator (v3) gives one AUC per scale, 128 px first."""
+    from hrfae import Discriminator, MultiScaleDiscriminator
     if not _probe_cache:
         ds = val_main()
         idx = pick(ds, LIMIT, SEED)
@@ -223,13 +225,52 @@ def d_probe(ckpt_path, dev):
                                                 for x in real]))
         _probe_cache.update(real=real, fake=fake)
     state = torch.load(ckpt_path, map_location="cpu", weights_only=True)
-    D = Discriminator(bn=not state.get("args", {}).get("d_no_bn", False))
+    args = state.get("args", {})
+    scales = args.get("d_scales", 1)
+    D = MultiScaleDiscriminator(scales, bn=False) if scales > 1 else Discriminator(bn=not args.get("d_no_bn", False))
     D.load_state_dict(state["D"])
     D = D.eval().to(dev)
     with torch.no_grad():
-        sr = D(_probe_cache["real"].to(dev)).mean(dim=(1, 2, 3)).cpu().numpy()
-        sf = D(_probe_cache["fake"].to(dev)).mean(dim=(1, 2, 3)).cpu().numpy()
-    return float((sr[:, None] > sf[None, :]).mean() + 0.5 * (sr[:, None] == sf[None, :]).mean())
+        outs_r, outs_f = D(_probe_cache["real"].to(dev)), D(_probe_cache["fake"].to(dev))
+    if scales == 1:
+        outs_r, outs_f = [outs_r], [outs_f]
+    aucs = []
+    for o_r, o_f in zip(outs_r, outs_f):
+        sr, sf = o_r.mean(dim=(1, 2, 3)).cpu().numpy(), o_f.mean(dim=(1, 2, 3)).cpu().numpy()
+        aucs.append(float((sr[:, None] > sf[None, :]).mean() + 0.5 * (sr[:, None] == sf[None, :]).mean()))
+    return aucs[0] if scales == 1 else aucs
+
+
+def fmt_probe(value):
+    return f"{value:.3f}" if isinstance(value, float) else ", ".join(f"{s}px {v:.3f}" for s, v in zip((128, 64), value))
+
+
+VISUAL_TARGETS = (45, 65)
+
+
+def visual_inputs(ds):
+    """The fixed 10 visual-check inputs (10-22, 10-31-3): from the 287 sample, ages 20-39, two per race, seed 0."""
+    idx = pick(ds, LIMIT, SEED)
+    rng, chosen = random.Random(SEED), []
+    for race in range(len(RACES)):
+        pool = sorted((i for i in idx if 20 <= int(ds.rows[i]["age"]) <= 39 and int(ds.rows[i]["race"]) == race),
+                      key=lambda i: ds.rows[i]["file"])
+        chosen += rng.sample(pool, 2)
+    return chosen
+
+
+def visual_sheet(onnx_path, path):
+    """One PNG per candidate: 10 rows (fixed inputs), columns input, target 45, target 65; no text."""
+    ds = val_main()
+    sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+    rows = []
+    for i in visual_inputs(ds):
+        x = ds[i][0].numpy()[None]
+        outs = [sess.run(["output"], {"image": x, "age": np.array([age_mod.normalize(t)], dtype=np.float32)})[0][0]
+                for t in VISUAL_TARGETS]
+        rows.append(np.concatenate([x[0]] + outs, axis=2))
+    img = np.concatenate(rows, axis=1)
+    Image.fromarray(((np.clip(img, -1, 1) + 1) * 127.5).round().astype(np.uint8).transpose(1, 2, 0)).save(path)
 
 
 def main():
