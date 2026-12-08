@@ -7,7 +7,12 @@ Losses (10-2, 10-8):
      + age weight * |R(T(G(x, t))) - t| / 34.5                       (R = frozen age regressor, t in years)
 T is the identity, or with --age-transform blur-downup one of blur or downup per image, p 1/2 each
 (v2, docs/model-plan.md 10-26, 10-27). No identity loss. The discriminator is unconditional;
---d-no-bn drops its BatchNorm (v2).
+--d-no-bn drops its BatchNorm (v2). --d-scales 2 (v3, docs 10-31) uses one BatchNorm-free PatchGAN at
+128 px and one at 64 px: LSGAN terms and R1 (each discriminator on the real images) are averaged over
+the scales. With --d-scales 1 the losses are computed exactly as before.
+
+At every checkpoint a grid PNG (grid_XXXXXX.png) shows 10 fixed train images (ages 20-39, two per
+race, seed 0): input, target 45, target 65 (v3, docs 10-31). It is for viewing only; nothing reads it.
 
 Target ages (10-11): integers 20-69. With probability 0.5 from the ages at least 25 years away
 from the source (paper rule), otherwise uniform over 20-69. The I/O contract stays 20-89.
@@ -29,12 +34,14 @@ Usage:
 
 import argparse
 import hashlib
+import random
 import sys
 import time
 from pathlib import Path
 
 import torch
 import torch.nn.functional as F
+from PIL import Image
 from torch.utils.data import DataLoader
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -42,7 +49,7 @@ import age as age_mod  # noqa: E402
 from age_regressor import AgeRegressor, blur, downup  # noqa: E402
 from cgan import latest_checkpoint, step_generator, versions  # noqa: E402
 from data import UTKFace  # noqa: E402
-from hrfae import Discriminator, Generator  # noqa: E402
+from hrfae import Discriminator, Generator, MultiScaleDiscriminator  # noqa: E402
 
 ML = Path(__file__).resolve().parent
 OUT_DIR = ML / "outputs/hrfae"
@@ -82,6 +89,48 @@ def draw_targets(src_years, g, gap_prob, gap):
     return torch.tensor(out, dtype=torch.float32)
 
 
+def d_loss(D, real, fake, r1):
+    """LSGAN discriminator loss and R1 on the real images, averaged over scales; one scale: the v1/v2 formula."""
+    d_real = D(real)
+    if not isinstance(d_real, list):
+        grad, = torch.autograd.grad(d_real.sum(), real, create_graph=True)
+        loss_r1 = r1 / 2 * grad.pow(2).flatten(1).sum(1).mean()
+        return (d_real - 1).pow(2).mean() + D(fake).pow(2).mean() + loss_r1, loss_r1
+    r1s = [r1 / 2 * torch.autograd.grad(d.sum(), real, create_graph=True)[0].pow(2).flatten(1).sum(1).mean()
+           for d in d_real]
+    loss_r1 = sum(r1s) / len(r1s)
+    terms = [(d - 1).pow(2).mean() + f.pow(2).mean() for d, f in zip(d_real, D(fake))]
+    return sum(terms) / len(terms) + loss_r1, loss_r1
+
+
+def g_adv(D, fake):
+    out = D(fake)
+    if not isinstance(out, list):
+        return (out - 1).pow(2).mean()
+    return sum((o - 1).pow(2).mean() for o in out) / len(out)
+
+
+GRID_TARGETS = (45, 65)
+
+
+def grid_inputs(ds, seed=0):
+    """10 fixed train images for the checkpoint grids: ages 20-39, two per race, by file name with a seeded pick."""
+    rng, chosen = random.Random(seed), []
+    for race in range(5):
+        pool = sorted((i for i, r in enumerate(ds.rows) if 20 <= int(r["age"]) <= 39 and int(r["race"]) == race),
+                      key=lambda i: ds.rows[i]["file"])
+        chosen += rng.sample(pool, 2)
+    return torch.stack([ds[i][0] for i in chosen])
+
+
+@torch.no_grad()
+def save_grid(G, x, dev, path):
+    cols = [x] + [G(x.to(dev), age_mod.normalize(torch.full((len(x), 1), float(t), device=dev))).cpu()
+                  for t in GRID_TARGETS]
+    img = torch.cat([torch.cat(list(c), dim=1) for c in cols], dim=2)
+    Image.fromarray(((img.clamp(-1, 1) + 1) * 127.5).round().byte().permute(1, 2, 0).numpy()).save(path)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--steps", type=int, default=4)
@@ -97,6 +146,8 @@ def main():
     parser.add_argument("--age-transform", choices=["none", "blur-downup"], default="none",
                         help="blur-downup: blur or downup (p 1/2 each) on generated images before the age loss (v2)")
     parser.add_argument("--d-no-bn", action="store_true", help="discriminator without BatchNorm (v2)")
+    parser.add_argument("--d-scales", type=int, choices=[1, 2], default=1,
+                        help="2: PatchGANs at 128 and 64 px (v3, BatchNorm-free, requires --d-no-bn)")
     parser.add_argument("--ckpt-every", type=int, default=0, help="save step_XXXXXX.pt every N steps (0: only at the end)")
     parser.add_argument("--resume", action="store_true", help="continue from the latest step_*.pt in --out-dir")
     parser.add_argument("--out-dir", default=str(OUT_DIR))
@@ -115,7 +166,11 @@ def main():
     R = load_regressor(args.regressor, dev)
     ds = UTKFace("train") if args.data_dir is None else UTKFace("train", data_dir=args.data_dir)
     per_epoch = len(ds) // args.batch
-    G, D = Generator().to(dev), Discriminator(bn=not args.d_no_bn).to(dev)
+    if args.d_scales > 1 and not args.d_no_bn:
+        raise SystemExit("--d-scales 2 is defined without BatchNorm (docs 10-31): add --d-no-bn")
+    G = Generator().to(dev)
+    D = (MultiScaleDiscriminator(args.d_scales, bn=False) if args.d_scales > 1 else Discriminator(bn=not args.d_no_bn)).to(dev)
+    grid_x = grid_inputs(ds)
     # Paper: Adam, lr 1e-4; betas are not stated, so the 8-3 values are used (10-5).
     opt_g = torch.optim.Adam(G.parameters(), args.lr, betas=(0.5, 0.999))
     opt_d = torch.optim.Adam(D.parameters(), args.lr, betas=(0.5, 0.999))
@@ -161,16 +216,13 @@ def main():
             fake = G(x, t)
             # Discriminator: LSGAN plus R1 on real images.
             real = x.detach().requires_grad_(True)
-            d_real = D(real)
-            grad, = torch.autograd.grad(d_real.sum(), real, create_graph=True)
-            loss_r1 = args.r1 / 2 * grad.pow(2).flatten(1).sum(1).mean()
-            loss_d = (d_real - 1).pow(2).mean() + D(fake.detach()).pow(2).mean() + loss_r1
+            loss_d, loss_r1 = d_loss(D, real, fake.detach(), args.r1)
             opt_d.zero_grad()
             loss_d.backward()
             opt_d.step()
 
             # Generator: adversarial, reconstruction at the source age, frozen-regressor age loss.
-            loss_adv = (D(fake) - 1).pow(2).mean()
+            loss_adv = g_adv(D, fake)
             loss_rec = F.l1_loss(G(x, a), x)
             seen = fake
             if args.age_transform == "blur-downup":
@@ -190,11 +242,13 @@ def main():
                       f"rec {loss_rec.item():.3f} age {loss_age.item():.3f} sec/step {rate:.4f}", flush=True)
             if args.ckpt_every and step % args.ckpt_every == 0:
                 save(out_dir / f"step_{step:06d}.pt")
+                save_grid(G, grid_x, dev, out_dir / f"grid_{step:06d}.png")
             if step >= args.steps:
                 break
 
     if not args.ckpt_every or step % args.ckpt_every:
         save(out_dir / f"step_{step:06d}.pt")
+        save_grid(G, grid_x, dev, out_dir / f"grid_{step:06d}.png")
 
 
 if __name__ == "__main__":

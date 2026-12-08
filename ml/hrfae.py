@@ -9,7 +9,8 @@ The paper feeds a one-hot age to one linear layer; the I/O contract takes one no
 scalar, so a small MLP maps it to the 128 channel weights (docs 10-1).
 
 Discriminator: unconditional PatchGAN, six 4x4 convs (strides 2,2,2,2,1,1), as in the
-paper's Sec. 4.5 choice (docs 10-8 decision 1).
+paper's Sec. 4.5 choice (docs 10-8 decision 1). MultiScaleDiscriminator (v3, docs 10-31): the same
+PatchGAN at 128 px and at 64 px (2x2 average pooling), one output per scale.
 
 Spectral norm wraps every conv except the generator's last one (paper Sec. 4.2).
 strip_spectral_norm() folds it into plain weights before ONNX export.
@@ -17,6 +18,7 @@ strip_spectral_norm() folds it into plain weights before ONNX export.
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from torch.nn.utils import parametrize
 from torch.nn.utils.parametrizations import spectral_norm
 
@@ -96,6 +98,21 @@ class Discriminator(nn.Module):
         return self.net(image)
 
 
+class MultiScaleDiscriminator(nn.Module):
+    """v3 (docs/model-plan.md 10-31): one PatchGAN per scale; scale k sees the image average-pooled k times."""
+
+    def __init__(self, scales=2, sn=True, bn=False):
+        super().__init__()
+        self.ds = nn.ModuleList(Discriminator(sn=sn, bn=bn) for _ in range(scales))
+
+    def forward(self, image):
+        outs = []
+        for d in self.ds:
+            outs.append(d(image))
+            image = F.avg_pool2d(image, 2)
+        return outs
+
+
 def strip_spectral_norm(model):
     """Fold spectral norm into plain conv weights (call in eval mode, before export)."""
     for m in model.modules():
@@ -111,6 +128,7 @@ if __name__ == "__main__":
     assert y.shape == x.shape and y.abs().max() <= 1
     assert D(y).shape == (2, 1, 6, 6), D(y).shape
     assert Discriminator(bn=False)(y).shape == (2, 1, 6, 6)
+    assert [o.shape for o in MultiScaleDiscriminator()(y)] == [(2, 1, 6, 6), (2, 1, 2, 2)]
     G.eval()
     with torch.no_grad():
         before = G(x, a)
